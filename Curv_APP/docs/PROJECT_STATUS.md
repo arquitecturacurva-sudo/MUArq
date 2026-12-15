@@ -1,37 +1,52 @@
 # Curv App — Project Status
 
-**Actualizado:** 12 de octubre de 2026 (America/Lima).
-**Master verificado en GitHub:** `94444a0398a51c1459f4fd79f83276533a42c77c`.
+**Actualizado:** 15 de diciembre de 2026 (America/Lima).
+**Master verificado:** `10d167298d979b5fd7b4a66c80873390b058442c` (PR #47, 24 de noviembre de 2026).
 **Producto:** Curv App, workspace comercial y tecnico para estudios de arquitectura, interiorismo y construccion.
-**Estado:** pre-Beta avanzada; Fase 4 pendiente de cierre de aceptacion y publicacion.
-**Preparacion estimada vigente:** **7,2/10**. **Captacion:** **5/10 estudios fundadores (50%)**.
+**Estado:** pre-Beta avanzada, en uso diario por Curva Arquitectos.
+**Preparacion estimada:** se mantiene **7,2/10** de octubre hasta una nueva evaluacion por dimension (ver seccion 3). **Captacion:** sin datos nuevos desde 5/10 estudios fundadores.
 
 ## 1. Resumen vigente
 
-Curv dispone de nueve herramientas, ficha compartida, documentos con identidad del estudio, demos, autenticacion, sincronizacion de proyectos y un flujo de invitaciones con acceso Viewer. Las herramientas ya estan separadas del antiguo monolito. CI, pruebas unitarias, reglas y pruebas de invitaciones existen en master.
+Curv dispone de nueve herramientas separadas en capas (`domain`, `application`, `infrastructure`, `composition`, `features`), ficha compartida, documentos con identidad del estudio, demos, autenticacion, sincronizacion completa de proyectos con resolucion de conflictos, invitaciones con acceso Viewer y un panel de superadministrador para soporte. `runtime.tsx` es una fachada congelada de 112 lineas. Hay 572 pruebas Vitest, pruebas de Functions, de reglas y de invitaciones en emuladores, y desde este pase una prueba E2E de navegador (login → proyecto → PDF) en CI.
 
-El product owner confirmo el 10 de octubre la validacion de los recorridos de las nueve herramientas y del aislamiento de permisos. La sincronizacion con dos sesiones sigue pendiente, con cierre previsto para esta semana, del 12 al 18 de octubre. Tambien quedan la preparacion comercial del cobro y los ajustes de marca/personalizacion antes de publicar la version validada.
+Desde el 12 de octubre se cerraron la resolucion de conflictos de sincronizacion, la identidad visual CURV APP y la pantalla Identidad, el borrado con purga a 30 dias, el despliegue automatico de Firebase al fusionar en master, correcciones de impresion, el OCR local de cotizaciones y la personalizacion de honorarios e hitos de pago. Sigue abierto demostrar la asociacion pago → estudio en Mercado Pago.
 
-Este documento sustituye las conclusiones antiguas que describian ausencia de pruebas, CI, invitaciones o separacion de herramientas. Fusionar codigo no acredita por si solo una version probada en produccion.
+Este documento sustituye al del 12 de octubre, archivado en [history/PROJECT_STATUS_2026-10-12.md](history/PROJECT_STATUS_2026-10-12.md). Fusionar codigo no acredita por si solo una version probada en produccion.
 
 ## 2. Master y procedencia
 
 | Referencia | Estado comprobado |
 |---|---|
-| Master remoto | `94444a0398a51c1459f4fd79f83276533a42c77c`, consultado el 12 de octubre |
-| Ultimo cambio | PR #32: actualizacion documental del estado de Fase 4 |
-| Fecha de ese commit en Lima | 11 de octubre de 2026, 19:21 |
-| Master anterior | `0b229ff0e769e0406aa6a611c0655defa9b88357` |
-| Diferencia respecto al anterior | Un commit; solo cambia `Curv_APP/docs/PROJECT_STATUS.md` |
-| Integracion funcional previa | PR #29: integracion Fase 4; PR #30: sistema visual; PR #31: dashboard centrado |
+| Master | `10d167298d979b5fd7b4a66c80873390b058442c`, consultado el 15 de diciembre |
+| Ultimo cambio | PR #47: OCR local mejorado y comparacion opcional con NVIDIA (24 de noviembre) |
+| Master de la revision anterior | `94444a0398a51c1459f4fd79f83276533a42c77c` (PR #32, 11 de octubre) |
+| Diferencia | 19 commits, PRs #33 a #47 (detalle en la seccion 2.1) |
 | Produccion | No se verifico en este pase que el despliegue live ejecute este SHA |
-| Ejecucion de pruebas en este pase | Revision documental y lectura de fuentes de master; no nueva ejecucion de suites ni QA autenticada |
+| Pruebas ejecutadas en este pase | Vitest, lint, typecheck, Functions, invitaciones y E2E en un contenedor limpio (seccion 11) |
 
-La copia local tiene codigo anterior a master y sus comandos Git no pueden resolver el directorio del repositorio en esta sesion. Por eso la fuente tecnica de esta revision es el SHA remoto fijo, no los archivos locales de aplicacion. Solo se actualiza documentacion; no se resetea ni reemplaza codigo local.
+### 2.1 Cambios desde el 12 de octubre
 
-Fuentes: [master verificado](https://github.com/arquitecturacurva-sudo/MUArq/commit/94444a0398a51c1459f4fd79f83276533a42c77c), [comparacion con el master anterior](https://github.com/arquitecturacurva-sudo/MUArq/compare/0b229ff0e769e0406aa6a611c0655defa9b88357...94444a0398a51c1459f4fd79f83276533a42c77c).
+| PR | Fecha | Cambio |
+|---|---|---|
+| #33 | 12 oct | Actualizacion documental del estado (version anterior de este archivo) |
+| #34 | 12 oct | Herramientas centradas en el panel del workspace |
+| #35 | 19 oct | Conflictos de sync: elegir version local o de la nube y reanudar la edicion |
+| #36 | 19 oct | Identidad CURV APP aplicada a la interfaz, logo y landing |
+| #37 | 19 oct | Nueva pantalla Identidad del estudio |
+| #39 | 21 oct | Deteccion y reparacion de Identidad en estudios sin id canonico |
+| #40 | 21 oct | Pantalla de carga tras login, panel de superadministrador con acceso de soporte y despliegue de Firebase al fusionar en master |
+| #41 | 21 oct | Script de superadministrador con credenciales de gcloud |
+| #42 | 21 oct | Proyectos borrados ocultos y purgados a los 30 dias (`purgeDeletedProjectsDaily`) |
+| #43 | 23 oct | Impresion restaurada y PDF de propuesta sin recortes |
+| #44 | 4 nov | Titulos de documentos legibles con acentos oscuros |
+| #45 | 4 nov | Curv OCR local para cotizaciones sin APIs externas |
+| #46 | 4 nov | Tarifas personalizadas por proyecto e hitos de pago en honorarios |
+| #47 | 24 nov | OCR local mejorado y comparacion opcional con NVIDIA (`api/quotation/parse.js`) |
 
 ## 3. Evaluacion de preparacion
+
+> Nota del 15 de diciembre: la tabla siguiente es la evaluacion de octubre y no se recalculo. Los cambios de la seccion 2.1 favorecen continuidad de datos, coherencia de experiencia y calidad (E2E en CI), y la puerta de branding del Dashboard quedo cerrada. Una nueva nota requiere repetir la evaluacion con el product owner.
 
 Se mantiene la evaluacion solicitada para la primera semana de octubre, elaborada el 10 de octubre con avances documentados hasta el dia 9 y confirmaciones del product owner del dia 10. La revision del 12 confirma que el nuevo master solo incorpora documentacion: no justifica subir las notas.
 
@@ -49,13 +64,13 @@ Son estimaciones razonadas de preparacion, no porcentajes de funcionalidades com
 
 ## 4. Puertas de salida a Beta cerrada
 
-| Puerta | Estado al 12 de octubre | Trabajo restante |
+| Puerta | Estado al 15 de diciembre | Trabajo restante |
 |---|---|---|
 | 1. Recorridos de nueve herramientas | **Validada por el product owner el 10 de octubre** | Adjuntar version y evidencia al registro de aceptacion. |
-| 2. Sincronizacion, conflictos y recuperacion | **Pendiente; prevista del 12 al 18 de octubre** | Probar dos sesiones, recarga, cambios concurrentes, ambas resoluciones de conflicto, offline y eliminacion/recuperacion. |
+| 2. Sincronizacion, conflictos y recuperacion | **Resolucion de conflictos implementada (PR #35); sin registro de la matriz de dos sesiones en el repositorio** | Probar dos sesiones, recarga, cambios concurrentes, ambas resoluciones de conflicto, offline y eliminacion/recuperacion. |
 | 3. Permisos y aislamiento | **Validada por el product owner el 10 de octubre** | Adjuntar version, perfiles y evidencia de backend al cierre. |
 | 4. Oferta y cobro | **Precios mensuales definidos; recorrido comercial sin confirmacion de cierre** | Alinear oferta y planes del proveedor; verificar pago → estudio → acceso, webhook, cancelacion y reintentos. |
-| 5. Preparacion y publicacion | **Pendiente** | Retirar branding de Curva Arquitectura del Dashboard, retocar Identidad, medir rendimiento, publicar el artefacto probado y comprobar produccion/recuperacion. |
+| 5. Preparacion y publicacion | **Pendiente (branding cerrado)** | Branding del Dashboard e Identidad resueltos en PRs #36, #37 y #39. Falta medir rendimiento, publicar el artefacto probado y comprobar produccion/recuperacion. |
 
 Las matrices versionadas aun contienen casillas de aceptacion desplegada pendientes. Se conserva la distincion entre validacion comunicada por el product owner y evidencia incorporada al repositorio; no se atribuye una nueva ejecucion de QA a esta actualizacion. Cualquier fallo critico de perdida de datos, acceso indebido o cobro incorrecto impide el cierre.
 
@@ -86,25 +101,26 @@ La ficha compartida no implica propagacion automatica de todos los calculos. Exp
 | `src/infrastructure/` | Adaptadores de persistencia y servicios externos |
 | `src/composition/` | Conexion de vistas, contratos y adaptadores; registro de herramientas |
 | `src/features/` | Experiencia, herramientas, UI compartida, documentos, branding y equipo |
-| `src/features/runtime/runtime.tsx` | Fachada temporal de compatibilidad; **112 lineas fisicas** en el SHA revisado |
-| `src/App.tsx` | Orquestacion de sesion, proyectos, sincronizacion, rutas y exportacion; **2.380 lineas fisicas** |
-| `api/billing/` | Checkout y webhook con Firebase Admin y Mercado Pago |
-| `functions/` | Aprovisionamiento canonico, invitaciones, sesion, plazas e identidad |
-| `.github/workflows/` | Validacion de Team Access y publicacion desktop |
+| `src/features/runtime/runtime.tsx` | Fachada congelada de compatibilidad; **112 lineas fisicas** (sin cambios desde octubre) |
+| `src/App.tsx` | Orquestacion de sesion, proyectos, sincronizacion, rutas y exportacion; **2.509 lineas fisicas** (2.380 en octubre) |
+| `api/billing/`, `api/quotation/` | Checkout y webhook con Firebase Admin y Mercado Pago; comparacion OCR opcional con NVIDIA |
+| `functions/` | Aprovisionamiento canonico (`ensureTenant`), invitaciones, sesion, plazas, identidad, soporte de superadministrador y purga diaria de proyectos borrados |
+| `e2e/` | Prueba Playwright de login, proyecto y exportacion contra emuladores |
+| `.github/workflows/` | Validacion de Team Access en PR (incluye E2E), despliegue de Firebase al fusionar y publicacion desktop |
 
-Las cifras de lineas se obtienen del texto del SHA verificado. Sustituyen el recuento anterior de 99 lineas para runtime; no indican por si solas un cambio funcional.
+Las cifras de lineas se obtienen del SHA verificado. `App.tsx` crece y es ahora el principal punto de riesgo de regresion.
 
 Se preservan claves legacy de localStorage y el contrato ProjectSnapshot. Persisten snapshots de documento completo y conflictos por revision, sin fusion de campos. El arranque hacia landing sigue presente en App. Mantener la fachada y reducir gradualmente la orquestacion de App son deuda posterior al cierre de Beta.
 
-Stack revisado: React 19, TypeScript 5.9, Vite 8, Tailwind 4, Firebase Auth/Firestore/Storage/Functions, Mercado Pago, Electron 37, jsPDF/html2canvas y pdfjs/Tesseract. Functions declara Node 20, mientras CI usa Node 24: revisar la actualizacion y compatibilidad del runtime de Functions. No se ha revalidado en este pase la distribucion desktop ni standalone.
+Stack revisado: React 19, TypeScript 5.9, Vite 8, Tailwind 4, Firebase Auth/Firestore/Storage/Functions, Mercado Pago, Electron 37, jsPDF/html2canvas y pdfjs/Tesseract. Functions declara Node 20, mientras el CI de PR usa Node 24 y el de despliegue Node 22: revisar la actualizacion y compatibilidad del runtime de Functions. No se ha revalidado en este pase la distribucion desktop ni standalone.
 
 Fuentes: [Curv_APP/src/features/runtime/runtime.tsx](https://github.com/arquitecturacurva-sudo/MUArq/blob/94444a0398a51c1459f4fd79f83276533a42c77c/Curv_APP/src/features/runtime/runtime.tsx), [Curv_APP/src/App.tsx](https://github.com/arquitecturacurva-sudo/MUArq/blob/94444a0398a51c1459f4fd79f83276533a42c77c/Curv_APP/src/App.tsx), [Curv_APP/package.json](https://github.com/arquitecturacurva-sudo/MUArq/blob/94444a0398a51c1459f4fd79f83276533a42c77c/Curv_APP/package.json), [Curv_APP/functions/package.json](https://github.com/arquitecturacurva-sudo/MUArq/blob/94444a0398a51c1459f4fd79f83276533a42c77c/Curv_APP/functions/package.json).
 
 ## 7. Datos, proyectos y equipos
 
-La sincronizacion incluye contenido de herramientas, revisiones, tombstones, reintentos y exclusion de escritores. La correccion de consistencia Live/Preview ya incorpora lectura confirmada por servidor y listener de cambios comprometidos; la afirmacion antigua de que no existe listener queda retirada. Los proyectos limpios ausentes en nube no deben recrearse; las copias con trabajo pendiente deben conservarse como conflicto recuperable.
+La sincronizacion incluye contenido de herramientas, revisiones, tombstones, reintentos y exclusion de escritores. Desde el PR #35 el usuario puede resolver un conflicto quedandose con la version local o la de la nube y seguir editando. Desde el PR #42 los proyectos borrados se ocultan y una funcion diaria los purga a los 30 dias. La correccion de consistencia Live/Preview ya incorpora lectura confirmada por servidor y listener de cambios comprometidos; la afirmacion antigua de que no existe listener queda retirada. Los proyectos limpios ausentes en nube no deben recrearse; las copias con trabajo pendiente deben conservarse como conflicto recuperable.
 
-Equipo y acceso ya incluye invitacion por enlace, renovacion/cancelacion, aceptacion con correo verificado, comprobacion de plazas y Viewer limitado a proyectos asignados. Los enlaces vencen en siete dias y se almacenan como hash. No hay envio automatico de correo. Cambio de rol, revocacion de membresias y transferencia de propietario siguen fuera del flujo operativo documentado; no confundirlos con cancelar una invitacion.
+Equipo y acceso ya incluye invitacion por enlace, renovacion/cancelacion, aceptacion con correo verificado, comprobacion de plazas y Viewer limitado a proyectos asignados. Los enlaces vencen en siete dias y se almacenan como hash. No hay envio automatico de correo. Desde el PR #40 existe un panel de superadministrador que concede y revoca acceso de soporte a un estudio. Cambio de rol, revocacion de membresias y transferencia de propietario siguen fuera del flujo operativo documentado; no confundirlos con cancelar una invitacion.
 
 Hay evidencia historica del 23 de septiembre de Functions presentes, rechazo anonimo y reglas/indices comprobados. No se convierte esa comprobacion historica en una nueva verificacion del 12 de octubre.
 
@@ -112,9 +128,9 @@ Fuentes: [Curv_APP/docs/qa/2026-10-05-project-sync-consistency.md](https://githu
 
 ## 8. Branding e Identidad
 
-El encabezado compartido aun renderiza `Brand` en master. La retirada del branding de Curva Arquitectura del Dashboard solicitada por el product owner permanece pendiente.
+Cerrado desde octubre: el encabezado muestra la marca de producto CURV APP (PR #36), no la de Curva Arquitectura, y la pantalla Identidad se rehizo (PR #37) con reparacion de estudios sin id canonico (PR #39). Los titulos de documentos con acentos oscuros mantienen contraste (PR #44).
 
-Identidad ya dispone de nombre/datos de contacto, logo, colores, presets de tipografia, vista previa, guardado y controles de contraste. Los retoques concretos de personalizacion aun deben definirse. Validar que su aplicacion a documentos conserva legibilidad y no altera calculos ni contenido.
+Identidad dispone de nombre/datos de contacto, logo, colores, presets de tipografia, vista previa, guardado y controles de contraste. Validar que su aplicacion a documentos conserva legibilidad y no altera calculos ni contenido.
 
 Fuentes: [Curv_APP/src/features/layout/AppHeader.tsx](https://github.com/arquitecturacurva-sudo/MUArq/blob/94444a0398a51c1459f4fd79f83276533a42c77c/Curv_APP/src/features/layout/AppHeader.tsx), [Curv_APP/src/features/branding/BrandSettingsView.tsx](https://github.com/arquitecturacurva-sudo/MUArq/blob/94444a0398a51c1459f4fd79f83276533a42c77c/Curv_APP/src/features/branding/BrandSettingsView.tsx).
 
@@ -153,22 +169,22 @@ Fuentes: [Curv_APP/api/_lib/billing/mercado-pago-provider.js](https://github.com
 
 ## 11. Calidad, rendimiento y release
 
-Ultima evidencia combinada registrada en la integracion del 7 de octubre:
+Ejecucion del 15 de diciembre sobre `10d1672` en un contenedor limpio:
 
-| Comprobacion | Resultado documentado |
+| Comprobacion | Resultado |
 |---|---:|
-| Frontend unitario/integracion | 433 pruebas en 65 archivos |
-| Functions | 14 pruebas |
-| Reglas Firestore/Storage en emulador | 20 pruebas |
-| Invitaciones en emuladores | 12 pruebas |
-| Lint, TypeScript y build | Correctos |
-| Navegador local | Landing renderiza; CTA de demo llega a login |
+| Frontend unitario/integracion (Vitest) | **572 pruebas en 85 archivos, todas correctas** (433 en 65 en octubre) |
+| Functions (`node --test`) | **16 correctas** (14 en octubre) |
+| Invitaciones en emuladores | **12 correctas** |
+| Reglas Firestore/Storage en emulador | 21 pruebas; 20 correctas en local. La de lectura de logo fallo por el entorno Java del contenedor; el CI de los PRs recientes la pasa |
+| E2E de navegador (Playwright + emuladores) | **1 correcta**: login, crear proyecto, comprobar que llega a Firestore y exportar el PDF |
+| Lint y TypeScript | Correctos |
 
-Estos resultados pertenecen a su ejecucion documentada, no a una suite ejecutada hoy. El workflow Team Access ejecuta frontend, Functions y ambas suites de emulador en PR hacia master. El workflow desktop existe; queda por comprobar un release desktop actual. La consulta de Actions por el SHA de master no devolvio ejecuciones asociadas; no se declara CI verde de ese SHA a partir de ello. La evidencia previa de PR #32 es de su revision, no automaticamente de master.
+El workflow Team Access ejecuta en cada PR hacia master: Vitest, lint, typecheck, build, Functions, reglas, invitaciones y, desde este pase, la E2E. El workflow Deploy Firebase vuelve a validar Functions, reglas e invitaciones antes de desplegar al fusionar. El workflow desktop existe; queda por comprobar un release desktop actual.
 
 La medicion limpia de la integracion registra **1.782.465 bytes brutos / 518.316 gzip** de JS/CSS inicial enlazado desde HTML. El script de entrada sigue siendo grande. El baseline anterior era 518.618 gzip: no se atribuye una mejora perceptible a 302 bytes. Los tiempos de arranque, apertura e impresion/exportacion siguen pendientes de medicion con navegador y condiciones fijas.
 
-No hay evidencia de una suite E2E completa de navegador ejecutada en CI para autenticacion, proyecto, recuperacion y retorno de checkout. Las pruebas de servicios/emulador no la sustituyen.
+La E2E cubre el camino feliz de login, proyecto y exportacion contra emuladores. Aun no cubre recuperacion de conflictos entre dos sesiones, Viewer, retorno de checkout ni el despliegue real; esos recorridos siguen dependiendo de QA manual.
 
 Orden de cierre: identificar Preview/SHA/Firebase/reglas, adjuntar aceptacion, completar sync y tiempos, revisar cobro, promover el mismo artefacto, comprobar produccion con proyecto QA desechable y dejar referencia de rollback. No usar proyectos de clientes para pruebas destructivas.
 
@@ -178,8 +194,8 @@ Fuentes: [Curv_APP/docs/qa/2026-10-07-phase-4-integration-preview.md](https://gi
 
 | Prioridad | Responsable funcional | Resultado de cierre |
 |---|---|---|
-| Sincronizacion esta semana | Ingenieria + QA | Matriz de dos sesiones sin perdida de datos y con recuperacion comprobada |
-| Marca e Identidad | Producto + frontend | Dashboard con marca acordada y personalizacion definida/probada |
+| Sincronizacion | Ingenieria + QA | Registrar la matriz de dos sesiones y extender la E2E a conflicto y recuperacion |
+| Reducir `App.tsx` | Ingenieria | Extraer orquestacion de sync y exportacion sin cambiar comportamiento |
 | Oferta y cobro | Producto + comercial + backend | Precios coherentes y pago asociado al estudio correcto |
 | Evidencia de release | Lider tecnico + QA | Version identificada, aceptacion adjunta, rendimiento, promocion y rollback |
 | Piloto fundador | Comercial + soporte | Seguimiento de los cinco estudios actuales y captacion de cinco adicionales |
@@ -194,6 +210,7 @@ Web y API: Vercel. Identidad/datos/acceso: Firebase. Desktop: Electron/NSIS/port
 
 ## 14. Historial conservado
 
+- [Project Status del 12 de octubre](history/PROJECT_STATUS_2026-10-12.md): version anterior de este documento, con master `94444a0`.
 - [Copia local anterior a esta revision](history/PROJECT_STATUS_LOCAL_BEFORE_2026-10-12.md): conserva el analisis peruano, decisiones y evaluaciones anteriores de esta conversacion.
 - [Project Status de master al SHA revisado](history/PROJECT_STATUS_MASTER_94444a0.md): conserva la secuencia de extracciones y notas de julio a octubre.
 - Los archivos historicos conservan su contenido original; sus rutas relativas se interpretaban desde docs/ antes de archivarlos. Para navegar el master historico usar [la version inmutable original](https://github.com/arquitecturacurva-sudo/MUArq/blob/94444a0398a51c1459f4fd79f83276533a42c77c/Curv_APP/docs/PROJECT_STATUS.md).

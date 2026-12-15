@@ -33,3 +33,7 @@ dist-team-access
 public/quotation-ocr/core/
 public/quotation-ocr/worker.min.js
 public/quotation-ocr/worker.min.js.LICENSE.txt
+
+# Playwright E2E output
+test-results
+playwright-report

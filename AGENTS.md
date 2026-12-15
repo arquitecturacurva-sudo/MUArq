@@ -20,28 +20,43 @@ Current product direction:
 
 ## Current technical reality
 
-Treat this repository as a valuable pre-beta SaaS prototype, not a production-ready SaaS.
+Status verified on 15 December 2026 against `master` `10d1672` (PR #47). See `Curv_APP/docs/PROJECT_STATUS.md`
+for the dated, evidence-backed version.
 
-Known maturity estimate: roughly 45–55%.
+Treat this repository as an advanced pre-beta SaaS used daily by Curva Arquitectos, not yet a hardened
+production SaaS.
 
-The app has strong domain depth and a much better visual layer than before, but the foundation is still fragile:
+What is already in place:
 
-- Most tool data still lives in browser localStorage.
-- Firestore sync covers project shell / base metadata more than real tool content.
-- Billing with Mercado Pago exists but must be secured and reliably linked to tenants.
-- Tenant provisioning has schema mismatch risks.
-- `src/features/runtime/runtime.tsx` is a large monolith.
-- Automated tests are missing or insufficient.
-- Any feature change inside `runtime.tsx` is high regression risk.
+- All 9 tools are extracted into layers: `src/domain/` (pure), `src/application/` (use cases, ports),
+  `src/infrastructure/` (adapters), `src/composition/` (wiring and `toolRegistry.tsx`) and `src/features/<tool>/`
+  (views).
+- `src/features/runtime/runtime.tsx` is a frozen 112-line compatibility facade that only re-exports. Do not add
+  code to it (see `src/features/runtime/AGENTS.md`).
+- Full `ProjectSnapshot` sync of tool content to Firestore, with revisions, conflict resolution (local or cloud
+  version), retries, writer lease, tombstones and a 30-day purge of deleted projects.
+- Tenant provisioning has a single path: the `ensureTenant` callable.
+- Checkout requires a Firebase ID token and membership of the requested `clientId`.
+- Tests: about 570 Vitest tests, Cloud Functions `node --test`, Firestore/Storage rules and invitation suites on
+  the emulators, and a Playwright E2E (login → new project → proposal PDF). All run in CI on every PR.
+
+Known open risks:
+
+- `src/App.tsx` (~2.5k lines) still concentrates auth, tenant resolution, sync, routing and PDF export. It is
+  now the main regression hotspot.
+- Mercado Pago checkout without `cardTokenId` returns a generic plan link, so payment → studio association is
+  not yet proven for the normal flow.
+- Tool content still lives primarily in localStorage, with Firestore as the sync layer; there is no field-level
+  merge.
+- Cloud Functions declare Node 20.
 
 Before major work, read:
 
-- `PROJECT_STATUS.md`
+- `Curv_APP/docs/PROJECT_STATUS.md`
 - `src/App.tsx`
-- `src/features/runtime/runtime.tsx`
-- `src/lib/persistence/*`
-- `src/lib/tenant/*`
-- `src/lib/billing/*`
+- `src/domain/project/*` and `src/features/runtime/storage/*`
+- `src/infrastructure/tenant/*`
+- `src/domain/tenant/billing.ts`, `src/lib/billing/*`
 - `api/billing/*`
 - `functions/src/index.ts`
 - `firestore.rules`
@@ -56,10 +71,14 @@ Prioritize:
 2. Billing security
 3. Tenant consistency
 4. Tests
-5. Monolith reduction
+5. Reducing `App.tsx` orchestration
 6. Then product features
 
 Do not prioritize new UI features before stabilizing persistence, billing, and tests.
+
+Status of the priorities below (December 2026): 1 done, 2 done for authorization but payment → studio
+association still open, 3 done (single `ensureTenant` path), 4 done (`printMode` in the Programa
+Arquitectónico), 5 still open.
 
 ## Non-negotiable priorities
 
@@ -179,9 +198,9 @@ Do not build full UI yet for:
 
 Only prepare domain types.
 
-Recommended file:
+Recommended file (follow the current layering, not the old runtime folder):
 
-`src/features/runtime/domain/tracking.ts`
+`src/domain/tracking/tracking.ts`
 
 Include types such as:
 
@@ -200,90 +219,35 @@ Future logic:
 - Informe de Avance communicates status.
 - Acta de Entrega closes the project.
 
-## Monolith cleanup guide
+## Layering rules (monolith extraction is complete)
 
-`src/features/runtime/runtime.tsx` is too large and mixes too many concerns.
+The old phased plan for breaking up `runtime.tsx` (facade → storage → domain types → calculations → tools)
+is finished. Per-tool records live in `Curv_APP/docs/architecture/phase-*.md`. Keep to these rules:
 
-Do not attempt one massive refactor.
-
-Use incremental extraction.
-
-### Phase A — Keep runtime.tsx as facade
-
-Existing imports should not break.
-
-`runtime.tsx` can temporarily re-export extracted modules.
-
-### Phase B — Extract storage first
-
-Create:
-
-- `src/features/runtime/storage/readStorage.ts`
-- `src/features/runtime/storage/writeStorage.ts`
-- `src/features/runtime/storage/projectScope.ts`
-- `src/features/runtime/storage/usePersistentState.ts`
-- `src/features/runtime/storage/projectSnapshot.ts`
-
-Move storage helpers first.
-
-Do not change behavior unless required for snapshot sync.
-
-### Phase C — Extract domain types and constants
-
-Create:
-
-- `src/features/runtime/domain/projectBase.ts`
-- `src/features/runtime/domain/construction.ts`
-- `src/features/runtime/domain/tracking.ts`
-- `src/features/runtime/domain/billing.ts` if needed
-
-Move pure types, enums, constants, and schema helpers.
-
-No JSX in domain files.
-
-### Phase D — Extract calculations
-
-Create:
-
-- `src/features/runtime/calculations/fees.ts`
-- `src/features/runtime/calculations/quotation.ts`
-- `src/features/runtime/calculations/progress.ts`
-- `src/features/runtime/calculations/changeOrders.ts`
-
-These files must contain pure functions only.
-
-No React.
-No DOM.
-No localStorage.
-No Firestore.
-No styling.
-
-### Phase E — Extract tools later
-
-Do not split all 9 tools in the same pass unless a tool is already isolated enough.
-
-Tool extraction order should be:
-
-1. Calculadora de Honorarios
-2. Matriz de Entregables
-3. Exclusiones y Supuestos
-4. Cronograma por Etapas
-5. Cotización de Obra
-6. Cronograma de Obra
-7. Programa Arquitectónico
-8. Valorización
-9. Orden de Cambio
-
-Each extraction must compile before moving to the next.
+- `runtime.tsx` stays as a re-exporting facade. Preserve every export, localStorage key, migration,
+  `ProjectSnapshot` contract and document export behaviour.
+- `src/domain/**` contains pure functions and types only. No React, DOM, localStorage, Firestore or styling.
+  `src/domain/project/boundaries.test.ts` checks the boundaries.
+- Views depend on application ports; adapters live in `src/infrastructure/`; wiring lives in `src/composition/`.
+- The next reduction target is `src/App.tsx`. Extract one concern at a time (for example sync orchestration
+  or proposal export) and keep each step compiling and tested.
 
 ## Testing requirements
 
-Add or preserve Vitest.
+Keep every suite green before merging. From `Curv_APP/`:
 
-Recommended scripts:
+```bash
+npm test                  # Vitest, src/** and api/**
+npm run lint && npm run typecheck
+npm --prefix functions test
+npm run test:rules        # emulators, needs Java
+npm run test:invitations  # emulators, needs Java
+npm run test:e2e          # Playwright against the emulators
+```
 
-```json
-{
-  "test": "vitest run",
-  "test:watch": "vitest"
-}
+Rules:
+
+- New pure logic gets Vitest tests next to it in `src/domain/**`.
+- Changes to `firestore.rules` or `storage.rules` get a case in `tests/firestore-rules/`.
+- Emulator and E2E suites must only target the `demo-` project; never real Firebase data or client projects.
+- Extend `e2e/` when a change touches login, project creation, sync or export.

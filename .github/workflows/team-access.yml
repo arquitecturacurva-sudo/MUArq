@@ -33,3 +33,13 @@ jobs:
       - run: npm test
         working-directory: Curv_APP/functions
       - run: npm run test:invitations
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            Curv_APP/playwright-report
+            Curv_APP/test-results
+          retention-days: 7
