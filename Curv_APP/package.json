@@ -30,6 +30,7 @@
     "build:team-access": "tsc -b && vite build --config vite.prototype.config.mjs",
     "preview:team-access": "vite preview --config vite.prototype.config.mjs",
     "test:rules": "firebase emulators:exec --config firebase.rules-test.json --project demo-curv-team-access --only firestore,storage \"node --test tests/firestore-rules/run.mjs\"",
+    "test:e2e": "npm run build --prefix functions && firebase emulators:exec --config firebase.rules-test.json --project demo-curv-team-access --only auth,firestore,functions \"playwright test\"",
     "test:invitations": "npm run build --prefix functions && firebase emulators:exec --config firebase.rules-test.json --project demo-curv-team-access --only auth,firestore,storage,functions \"node --test tests/invitations/run.mjs\""
   },
   "build": {
@@ -103,6 +104,7 @@
   "devDependencies": {
     "@eslint/js": "^9.39.4",
     "@firebase/rules-unit-testing": "^5.0.2",
+    "@playwright/test": "^1.63.0",
     "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^24.12.0",
     "@types/react": "^19.2.14",

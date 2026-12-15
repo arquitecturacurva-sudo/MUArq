@@ -16,7 +16,7 @@ export default defineConfig({
     alias: {"@": fileURLToPath(new URL("./src", import.meta.url))},
   },
   test: {
-    // Cloud Functions use Node's test runner and have their own build/test command.
-    exclude: ["**/node_modules/**", "**/.git/**", "functions/**"],
+    // Cloud Functions use Node's test runner and Playwright owns e2e/; both have their own commands.
+    exclude: ["**/node_modules/**", "**/.git/**", "functions/**", "e2e/**"],
   },
 });

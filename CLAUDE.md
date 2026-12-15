@@ -4,12 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository shape
 
-The repo root holds only `AGENTS.md`, `.github/workflows/`, and the actual application in `Curv_APP/`.
-**All npm commands must be run from `Curv_APP/`** (the CI workflow uses `working-directory: Curv_APP`).
+The repo root holds only `AGENTS.md`, this file, `.github/workflows/`, and the actual application in `Curv_APP/`.
+**All npm commands must be run from `Curv_APP/`** (every CI workflow uses `working-directory: Curv_APP`).
 
 `AGENTS.md` at the root is the standing engineering brief: product context, ordered stabilization priorities
-(data integrity → billing security → tenant consistency → tests → monolith reduction → features), and the
-phased plan for breaking up `runtime.tsx`. Read it before any non-trivial change; the rules below assume it.
+(data integrity → billing security → tenant consistency → tests → App.tsx reduction → features), and the
+layering rules that replaced the old `runtime.tsx` monolith. Read it before any non-trivial change; the rules
+below assume it. `Curv_APP/docs/PROJECT_STATUS.md` is the dated, verified snapshot of what is actually done.
 
 ## Commands (from `Curv_APP/`)
 
@@ -19,8 +20,11 @@ npm run dev                  # Vite dev server (web)
 npm run build                # tsc -b && vite build
 npm run typecheck            # tsc -b only
 npm run lint                 # eslint .
-npm test                     # vitest run
+npm test                     # vitest run (unit + integration, ~570 tests)
 npm run test:watch
+npm run test:rules           # Firestore/Storage rules against the emulators (needs Java)
+npm run test:invitations     # invitation callables against auth/firestore/storage/functions emulators
+npm run test:e2e             # Playwright: login → new project → proposal PDF, against the emulators
 
 npx vitest run src/features/runtime/projectSnapshot.test.ts   # single file
 npx vitest run -t "hydrates"                                  # single test by name
@@ -37,10 +41,19 @@ firebase deploy --only firestore:indexes
 firebase deploy --only functions
 ```
 
-Test layering matters: Vitest owns `src/**` and `api/**` (`*.test.ts` / `*.test.tsx` / `*.test.js`);
-`vite.config.js` excludes `functions/**`, which uses Node's built-in test runner on compiled output
-(`*.node-test.ts`). A new Cloud Functions test must be named `*.node-test.ts` **and** added to the
-`functions` `test` script — it is not auto-discovered.
+Test layering matters:
+
+- Vitest owns `src/**` and `api/**` (`*.test.ts` / `*.test.tsx` / `*.test.js`). Most tests sit next to the
+  pure code in `src/domain/**`; `src/domain/project/boundaries.test.ts` enforces the layer boundaries.
+- `vite.config.js` excludes `functions/**`, which uses Node's built-in test runner on compiled output
+  (`*.node-test.ts`). A new Cloud Functions test must be named `*.node-test.ts` **and** added to the
+  `functions` `test` script — it is not auto-discovered.
+- `tests/firestore-rules/` and `tests/invitations/` are `node --test` suites that only run inside
+  `firebase emulators:exec` with the isolated `demo-curv-team-access` project (`firebase.rules-test.json`).
+- `e2e/` is Playwright (`playwright.config.ts`), also excluded from Vitest. `npm run test:e2e` starts the
+  auth/firestore/functions emulators, serves Vite with `VITE_USE_FIREBASE_EMULATORS=true` on port 4180 and
+  drives Chromium. Locally run `npx playwright install chromium` once. Never point it at a real project.
+- CI (`team-access.yml`, every PR to `master`) runs all of the above plus lint, typecheck and build.
 
 ## Architecture
 
@@ -55,15 +68,21 @@ Vercel serverless routes under `api/` for Mercado Pago billing.
 
 | Path | Role |
 |---|---|
-| `src/App.tsx` (~1.7k lines) | Root orchestrator: auth, tenant resolution, project CRUD, cloud hydration/sync, PDF export, route switching |
-| `src/features/runtime/runtime.tsx` (~4.7k lines) | The monolith: storage layer, all 9 tools, domain types/constants, calculations, UI primitives, print helpers |
-| `src/features/runtime/storage/` | Extracted-from-monolith storage (`projectSnapshot.ts`, `projectSyncState.ts`) |
+| `src/App.tsx` (~2.5k lines) | Root orchestrator: auth, tenant resolution, project CRUD, cloud hydration/sync, PDF export, route switching. The largest remaining hotspot |
+| `src/domain/<tool>/`, `src/domain/project/`, `src/domain/tenant/` | Pure types, constants and calculations (no React, DOM, localStorage or Firestore) |
+| `src/application/<tool>/` | Use cases and ports (contracts) for each tool and for projects/tenants |
+| `src/infrastructure/<tool>/`, `…/project/`, `…/tenant/`, `…/firebase/` | Adapters: browser storage, Firestore, callables |
+| `src/composition/` | Wires views to ports/adapters (`FeesTool.tsx`, …); `toolRegistry.tsx` lists the 9 tools |
+| `src/features/<tool>/` | Tool views (fees, matrix, exclusions, stage-schedule, quotation, construction-schedule, architectural-program, valuation, change-order) |
+| `src/features/runtime/runtime.tsx` (112 lines) | **Frozen compatibility facade** that only re-exports moved code. See `src/features/runtime/AGENTS.md` |
+| `src/features/runtime/storage/` | Sync machinery (`projectSyncState`, `projectSyncLease`, `projectSyncRetry`, `usePersistentState`); `projectSnapshot.ts` is a re-export of `domain/project/snapshot` |
 | `src/features/layout/` | Landing / Auth / Home / Workspace shell / onboarding tour |
-| `src/features/tools/`, `src/features/ui/` | **Thin re-export shims** — e.g. `ToolCalc.tsx` is one line re-exporting from `runtime.tsx` |
-| `src/features/branding/`, `src/features/demos/` | Genuinely separate features (brand profile UI, guided demo projects) |
-| `src/lib/` | Services: `firebase.ts`, `auth/`, `tenant/clientService`, `billing/`, `persistence/clientProjects`, `branding/`, `storage/`, `desktop.ts` |
-| `api/billing/*` + `api/_lib/*` | Vercel handlers (plain `.js`, ESM) for checkout/webhook/cancel + Firebase Admin |
-| `functions/src/` | `onUserCreate` tenant provisioning + callable brand-logo handlers |
+| `src/features/tools/` | One-line shims kept for old imports, e.g. `ToolCalc.tsx` re-exports from `composition/FeesTool` |
+| `src/features/ui/` | Kit barrel, `tokens.ts` (legacy `UI` tokens, `si`, `lb`), `form-primitives.tsx` (`Btn`, `Fld`, `Inp`, `Sel`) |
+| `src/features/branding/`, `demos/`, `team-access/`, `invitations/`, `admin/`, `printing/`, `help/` | Separate features (studio identity, demo projects, team & access, super-admin support access, print, tool guides) |
+| `src/lib/` | Services: `firebase.ts`, `auth/`, `tenant/clientService` (re-exports `infrastructure/tenant`), `billing/`, `persistence/clientProjects`, `branding/`, `storage/`, `desktop.ts` |
+| `api/billing/*`, `api/quotation/parse.js` + `api/_lib/*` | Vercel handlers (plain `.js`, ESM): checkout/webhook/cancel, optional NVIDIA OCR comparison, Firebase Admin |
+| `functions/src/` | `ensureTenant` provisioning callable, brand-logo callables, team invitations/session, super-admin support access, `purgeDeletedProjectsDaily` |
 | `electron/` | Main process, preload, local static server that makes Google OAuth work |
 
 ### Routing
@@ -81,7 +100,7 @@ localStorage is still the primary datastore for tool content; Firestore is a syn
 - `usePersistentState(key, initial, validator?)` is the state primitive across all tools. Writes dispatch
   `PROJECT_STORAGE_EVENT` so other mounted tools sharing a key (client, project name, location, code) stay
   in sync without a reload.
-- `ProjectSnapshot` (`storage/projectSnapshot.ts`) is the cloud unit: `{projectId, clientId, version,
+- `ProjectSnapshot` (`src/domain/project/snapshot.ts`) is the cloud unit: `{projectId, clientId, version,
   revision?, updatedAt, baseMeta, tools}`. `collectProjectSnapshot` scans only the active project's scoped
   prefix and only keys matching `PROJECT_SNAPSHOT_TOOL_PREFIXES` (`project.`, `calc.`, `matrix.`, `excl.`,
   `cron.`, `cronobra.`, `cot.`, `obra.`, `brief.`, `val.`, `oc.`, `app.tools.`). **A new tool storage key
@@ -92,6 +111,7 @@ localStorage is still the primary datastore for tool content; Firestore is a syn
   `migrateLegacyStorageToProject`. Never delete legacy data.
 - Deletion writes a Firestore **tombstone** (`deletedAt`, `deletedByUid`, `updatedAt`); list and hydration
   paths filter tombstoned payloads. Deleting locally without tombstoning makes projects resurrect.
+  Tombstoned projects are hidden and purged after 30 days by the `purgeDeletedProjectsDaily` function.
 
 `ProjectBaseMetadata` (`project.*` keys) is the canonical source for client, project name, location, code,
 and currency. Tools should read it rather than re-deriving from their own legacy fields.
@@ -102,11 +122,12 @@ Firestore layout: `users/{uid}` (with `activeClientId`, `clientIds`), `clients/{
 `clients/{clientId}/members/{uid}` (`role: owner|admin|editor|viewer`), `clients/{clientId}/projects/{id}`,
 `clients/{clientId}/settings/{id}`.
 
-Two provisioning paths exist — the `onUserCreate` trigger in `functions/src/index.ts` and
-`ensureUserHasClient` in `src/lib/tenant/clientService.ts`. They must produce the **same** canonical schema
-(`id`, `ownerUid`, `plan`, `limits`, `status`, `billing`). Historical bugs came from drift between them
-(`ownerId` vs `ownerUid`, `userId` vs `uid`, missing `plan`/`limits`). Any change to one requires checking
-the other plus `firestore.rules` plus frontend expectations.
+There is now **one** provisioning path: the `ensureTenant` callable (`functions/src/tenant/ensureTenant.ts`,
+logic in `tenantProvisioning.ts`). `ensureUserHasClient` in `src/infrastructure/tenant/firebaseClientRepository.ts`
+only calls it (one retry on cold start). The old `onUserCreate` trigger was removed on purpose: it could not
+repair existing users and could mint a second tenant on retry. The canonical schema is `id`, `ownerUid`,
+`plan`, `limits`, `status`, `billing`; historical bugs came from drift (`ownerId` vs `ownerUid`, `userId` vs
+`uid`). Any schema change must be checked against `firestore.rules` and frontend expectations.
 
 `firestore.rules` treats both `admin` and `owner` as admin. Rule edits are inert until deployed.
 
@@ -119,7 +140,8 @@ token, 403 valid user wrong client. Never relax this to trust a client-supplied 
 service-account secrets are server-side only (`MP_*`, `FIREBASE_SERVICE_ACCOUNT_JSON|_B64`); `VITE_*` vars
 are public by definition.
 
-Access gating is computed client-side by `resolveClientAccess(billing)` in `src/lib/billing.ts` (trial /
+Access gating is computed client-side by `resolveClientAccess(billing)` in `src/domain/tenant/billing.ts`
+(re-exported by `src/lib/billing.ts`) (trial /
 active / expired), which decides whether `workspace` is reachable.
 
 ### Branding
@@ -130,20 +152,19 @@ Brand logos are never written directly from the client: Storage rules deny all w
 
 ## Working in this codebase
 
-- `runtime.tsx` is high regression risk and has relaxed ESLint rules scoped to it in `eslint.config.js`
-  (`no-explicit-any` off, several react-hooks rules off). Extract incrementally per the phases in
-  `AGENTS.md`: keep `runtime.tsx` as a re-exporting facade so existing imports never break, move storage
-  first, then domain types, then pure calculations. Extracted calculation modules must stay pure — no React,
-  DOM, localStorage, or Firestore.
-- Adding a tool means touching `runtime.tsx` (implementation), a shim in `src/features/tools/`, and the
-  snapshot prefix list if it introduces a new storage namespace.
-- Legacy UI is still inline-styled off the `UI` token object in `runtime.tsx`, which maps to the same
+- `runtime.tsx` is a frozen facade (relaxed ESLint rules still scoped to it in `eslint.config.js`). Do not
+  add code to it; keep its exports so old imports never break. New code goes into the layers above, and
+  domain modules must stay pure — no React, DOM, localStorage, or Firestore.
+- Adding a tool means `src/domain/<tool>/` + `src/application/<tool>/` + `src/infrastructure/<tool>/`, a view
+  in `src/features/<tool>/`, wiring in `src/composition/` and `toolRegistry.tsx`, and the snapshot prefix list
+  if it introduces a new storage namespace.
+- Legacy UI is still inline-styled off the `UI` token object in `src/features/ui/tokens.ts`, which maps to the same
   `--ui-*` custom properties as the kit. When touching an old surface, migrate it to the kit rather than
   extending the inline-style pattern; do not introduce a third styling system.
-- Client-facing print/export must not leak internal detail. `AGENTS.md` mandates a not-yet-implemented
-  `printMode: "client" | "internal"` split for the Programa Arquitectónico — client export shows only zone /
-  total area / percentage / key observations, internal export keeps the full table. Changing what is exposed
-  is fine; deleting data is not.
+- Client-facing print/export must not leak internal detail. The Programa Arquitectónico has a
+  `printMode: "client" | "internal"` split (`ArchitecturalProgramView.tsx`, default `client`): client export
+  shows only zone / total area / percentage / key observations, internal keeps the full table. Changing what is
+  exposed is fine; deleting data is not.
 - Local product analytics go through `trackLocalProductEvent` into `app.localEvents.v1` (250-event cap),
   surfaced in a sidebar diagnostic panel. No external analytics service.
 - Docs worth reading before large changes: `docs/PROJECT_STATUS.md` (audit + honest readiness table),
@@ -174,7 +195,7 @@ tone) and `StepNav`.
 - Forms use `Field` + `FieldGroup` + `Input`/`Select`, never raw divs (see `NewProjectDialog`).
 
 Tailwind v4 is wired through `@tailwindcss/vite`, but **full preflight is deliberately not imported**
-(`src/styles/kit.css`) because the reset would restyle the inline-styled `runtime.tsx` monolith. The one
+(`src/styles/kit.css`) because the reset would restyle the inline-styled legacy tool views. The one
 piece that *is* reproduced is the border reset (`border-width: 0; border-style: solid`) — without it
 Tailwind's `border` utility sets width only, leaving every shadcn border invisible.
 
@@ -186,7 +207,7 @@ applying the vars itself — `WorkspaceSidebar` spreads `DARK_THEME_VARS` to sta
 `react-refresh/only-export-components` is disabled for `src/components/ui/**` in `eslint.config.js`:
 shadcn ships component + variants in one file, and editing that would fight `shadcn diff`.
 
-The legacy `Btn`, `si` and `lb` in `runtime.tsx` are now facades over the kit — `Btn` renders the shadcn
+The legacy `Btn` (`src/features/ui/form-primitives.tsx`), `si` and `lb` (`src/features/ui/tokens.ts`) are facades over the kit — `Btn` renders the shadcn
 `Button`, and `si`/`lb` match the `Input` metrics. That standardises the nine tools without touching their
 call sites, so **do not restore bespoke inline button/input styling there**.
 
