@@ -59,6 +59,8 @@ type HomeViewProps = {
   onStartCheckout?: (plan: ClientPlan) => Promise<void>;
   onOpenBillingPortal?: () => Promise<void> | void;
   checkoutBusyPlan?: ClientPlan | null;
+  /** True right after returning from Mercado Pago, while the payment is confirmed. */
+  checkoutConfirming?: boolean;
   newProjectName: string;
   setNewProjectName: (value: string) => void;
   newProjectClient: string;
@@ -131,6 +133,7 @@ export default function HomeView({
   onStartCheckout,
   onOpenBillingPortal,
   checkoutBusyPlan,
+  checkoutConfirming = false,
   newProjectName,
   setNewProjectName,
   newProjectClient,
@@ -230,7 +233,9 @@ export default function HomeView({
             <div className="grid gap-0.5">
               <span className="text-sm font-semibold" style={{color: UI.warning}}>{paywallTitle}</span>
               <span className="text-sm text-muted-foreground">
-                Plan actual: {paywallPlan}. El workspace se habilita con estado activo.
+                {checkoutConfirming
+                  ? "Estamos confirmando tu pago con Mercado Pago. El workspace se habilitará en unos segundos."
+                  : `Plan actual: ${paywallPlan}. El workspace se habilita con estado activo.`}
               </span>
             </div>
             <div className="flex flex-wrap gap-2">

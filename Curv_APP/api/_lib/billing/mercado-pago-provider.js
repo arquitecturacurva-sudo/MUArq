@@ -15,10 +15,6 @@ const getAccessToken = () => {
 
 const getWebhookSecret = () => String(process.env.MP_WEBHOOK_SECRET || "").trim();
 
-const getPlanCheckoutUrl = (preapprovalPlanId) => (
-  `https://www.mercadopago.com.pe/subscriptions/checkout?preapproval_plan_id=${encodeURIComponent(preapprovalPlanId)}`
-);
-
 /**
  * @param {string} path
  * @param {RequestInit} [options]
@@ -54,6 +50,49 @@ const mapPreapprovalStatus = (status) => {
   return "inactive";
 };
 
+const PAYMENT_ACTIVE_STATUSES = new Set(["approved"]);
+const PAYMENT_INACTIVE_STATUSES = new Set([
+  "rejected",
+  "cancelled",
+  "refunded",
+  "charged_back",
+]);
+
+/**
+ * Pending / in-process charges say nothing final about access, so they map to
+ * null and leave billing untouched.
+ *
+ * @param {unknown} status
+ * @returns {'active' | 'inactive' | null}
+ */
+const mapPaymentStatus = (status) => {
+  const normalized = String(status || "").toLowerCase();
+  if (PAYMENT_ACTIVE_STATUSES.has(normalized)) return "active";
+  if (PAYMENT_INACTIVE_STATUSES.has(normalized)) return "inactive";
+  return null;
+};
+
+/**
+ * @param {Record<string, unknown>} payment
+ * @returns {string}
+ */
+const resolvePaymentPreapprovalId = (payment) => {
+  const metadata = payment.metadata && typeof payment.metadata === "object"
+    ? payment.metadata
+    : {};
+  const transactionData =
+    payment.point_of_interaction?.transaction_data &&
+    typeof payment.point_of_interaction.transaction_data === "object"
+      ? payment.point_of_interaction.transaction_data
+      : {};
+  return String(
+    payment.preapproval_id ||
+      metadata.preapproval_id ||
+      transactionData.subscription_id ||
+      ""
+  ).trim();
+};
+
 /**
  * @param {Record<string, unknown>} preapproval
  * @returns {import('./types.js').SubscriptionStatus}
@@ -81,57 +120,121 @@ const mapPreapprovalToStatus = (preapproval) => {
 };
 
 /**
+ * Reads the recurring terms (amount, frequency, currency) from the BASE / PRO
+ * preapproval plan configured in Mercado Pago, so the plan stays the single
+ * source of truth for pricing.
+ *
+ * @param {string} preapprovalPlanId
+ */
+const readPlanRecurringTerms = async (preapprovalPlanId) => {
+  const plan = await mpRequest(`/preapproval_plan/${encodeURIComponent(preapprovalPlanId)}`);
+  const recurring = plan.auto_recurring && typeof plan.auto_recurring === "object"
+    ? plan.auto_recurring
+    : {};
+  const frequency = Number(recurring.frequency);
+  const frequencyType = String(recurring.frequency_type || "").trim();
+  const transactionAmount = Number(recurring.transaction_amount);
+  const currencyId = String(recurring.currency_id || "").trim();
+
+  if (
+    !Number.isFinite(frequency) ||
+    frequency <= 0 ||
+    !frequencyType ||
+    !Number.isFinite(transactionAmount) ||
+    transactionAmount <= 0 ||
+    !currencyId
+  ) {
+    throw new Error(
+      `Mercado Pago plan ${preapprovalPlanId} has no usable auto_recurring terms.`
+    );
+  }
+
+  return {
+    frequency,
+    frequency_type: frequencyType,
+    transaction_amount: transactionAmount,
+    currency_id: currencyId,
+  };
+};
+
+/**
+ * Creates a subscription that belongs to one studio. It is created `pending`
+ * without a payment method (Mercado Pago rejects pending + card_token_id); the
+ * payer picks the method on `init_point`. The studio binding is written
+ * server-side before the URL is returned.
+ *
  * @param {import('./types.js').CreateSubscriptionInput} input
  */
 const createPendingPreapproval = async (input) => {
   const clientId = String(input.clientId || "").trim();
+  const uid = String(input.uid || "").trim();
   const plan = normalizePlan(input.plan, "");
   const email = String(input.email || "").trim();
-  const cardTokenId = String(input.cardTokenId || "").trim();
+  const successUrl = String(input.successUrl || "").trim();
   const preapprovalPlanId = getPreapprovalPlanId(plan);
 
   if (!clientId) throw new Error("Missing clientId.");
+  if (!uid) throw new Error("Missing uid.");
   if (!plan) throw new Error("Invalid plan.");
+  if (!successUrl) throw new Error("Missing successUrl.");
   if (!preapprovalPlanId) {
     throw new Error(`Missing Mercado Pago preapproval plan id for plan ${plan}.`);
   }
 
-  if (!cardTokenId) {
-    return {
-      subscriptionId: preapprovalPlanId,
-      url: getPlanCheckoutUrl(preapprovalPlanId),
-      status: "trialing",
-    };
-  }
+  const autoRecurring = await readPlanRecurringTerms(preapprovalPlanId);
 
   const preapproval = await mpRequest("/preapproval", {
     method: "POST",
     body: JSON.stringify({
-      preapproval_plan_id: preapprovalPlanId,
       reason: `Curv App ${plan}`,
       external_reference: clientId,
       payer_email: email || undefined,
-      card_token_id: cardTokenId || undefined,
-      back_url: input.successUrl || undefined,
+      auto_recurring: autoRecurring,
+      back_url: successUrl,
       status: "pending",
-      metadata: {
-        clientId,
-        plan,
-      },
     }),
   });
 
-  const mapped = mapPreapprovalToStatus(preapproval);
+  const subscriptionId = String(preapproval.id || "").trim();
   const initPoint = String(preapproval.init_point || "").trim();
+  if (!subscriptionId) {
+    throw new Error("Mercado Pago did not return a subscription id for checkout.");
+  }
   if (!initPoint) {
     throw new Error("Mercado Pago did not return an init_point for checkout.");
   }
 
+  const { recordCheckoutBinding } = await import("./repository.js");
+  await recordCheckoutBinding({
+    subscriptionId,
+    clientId,
+    plan,
+    uid,
+    providerName: "mercadopago",
+  });
+
   return {
-    subscriptionId: mapped.subscriptionId,
+    subscriptionId,
     url: initPoint,
-    status: mapped.status,
+    status: mapPreapprovalStatus(preapproval.status),
   };
+};
+
+/**
+ * Resolves the studio a provider subscription belongs to from the server-side
+ * checkout binding. When the provider also carries an external_reference it
+ * must agree with the binding.
+ *
+ * @param {string} subscriptionId
+ * @param {string} [externalReference]
+ */
+const resolveBoundClient = async (subscriptionId, externalReference = "") => {
+  const { getCheckoutBinding } = await import("./repository.js");
+  const binding = await getCheckoutBinding(subscriptionId);
+  if (!binding) return null;
+  const reference = String(externalReference || "").trim();
+  if (reference && reference !== binding.clientId) return null;
+  return binding;
 };
 
 /**
@@ -329,40 +432,58 @@ export const mercadoPagoProvider = {
       if (String(preapproval.id || "").trim() !== resourceId) {
         throw new Error("Mercado Pago resource did not match the signed webhook.");
       }
-      const status = mapPreapprovalToStatus(preapproval);
-      if (!status.clientId || !status.subscriptionId) {
+      const binding = await resolveBoundClient(
+        resourceId,
+        String(preapproval.external_reference || "")
+      );
+      if (!binding) {
         return {
           handled: false,
-          message: "Ignored preapproval without a client binding.",
+          message: "Ignored preapproval without a checkout binding.",
         };
       }
-      const result = await applySubscriptionStatus(status, {
-        eventId,
-        eventTimestamp,
-        eventType: "preapproval",
-      });
+      const status = mapPreapprovalToStatus(preapproval);
+      if (status.status === "trialing") {
+        // Created but not paid yet: never let it touch the studio's access.
+        return {
+          handled: false,
+          message: "Ignored pending preapproval until the payer authorizes it.",
+        };
+      }
+      const result = await applySubscriptionStatus(
+        {
+          ...status,
+          clientId: binding.clientId,
+          plan: binding.plan,
+        },
+        {
+          eventId,
+          eventTimestamp,
+          eventType: "preapproval",
+        }
+      );
       return formatWebhookApplyResult(
         result,
         `Processed preapproval ${resourceId}`
       );
     }
 
-    if (notificationType === "payment") {
-      const payment = await mpRequest(`/v1/payments/${resourceId}`);
-      if (String(payment.id || "").trim() !== resourceId) {
+    if (
+      notificationType === "payment" ||
+      notificationType === "subscription_authorized_payment"
+    ) {
+      const isAuthorizedPayment =
+        notificationType === "subscription_authorized_payment";
+      const resource = isAuthorizedPayment
+        ? await mpRequest(`/authorized_payments/${resourceId}`)
+        : await mpRequest(`/v1/payments/${resourceId}`);
+      if (String(resource.id || "").trim() !== resourceId) {
         throw new Error("Mercado Pago resource did not match the signed webhook.");
       }
-      const metadata = payment.metadata && typeof payment.metadata === "object"
-        ? payment.metadata
-        : {};
-      const clientId = String(
-        payment.external_reference || metadata.clientId || ""
-      ).trim();
-      const plan = normalizePlan(metadata.plan, "BASE");
-      const paymentStatus = String(payment.status || "").toLowerCase();
-      const billingStatus = paymentStatus === "approved" ? "active" : "inactive";
-      const preapprovalId = String(payment.preapproval_id || metadata.preapproval_id || "").trim();
 
+      const preapprovalId = isAuthorizedPayment
+        ? String(resource.preapproval_id || "").trim()
+        : resolvePaymentPreapprovalId(resource);
       if (!preapprovalId) {
         return {
           handled: false,
@@ -370,25 +491,45 @@ export const mercadoPagoProvider = {
         };
       }
 
-      if (clientId) {
-        const { applyClientBillingWebhookEvent } = await import("./repository.js");
-        const result = await applyClientBillingWebhookEvent({
-          eventId,
-          eventTimestamp,
-          eventType: "payment",
-          clientId,
-          plan,
-          status: billingStatus,
-          providerName: "mercadopago",
-          subscriptionId: preapprovalId,
-          payerEmail: String(payment.payer?.email || "").trim(),
-          updatedBy: "mercadopago_webhook",
-        });
-        return formatWebhookApplyResult(
-          result,
-          `Processed payment ${resourceId}`
-        );
+      const binding = await resolveBoundClient(
+        preapprovalId,
+        isAuthorizedPayment ? "" : String(resource.external_reference || "")
+      );
+      if (!binding) {
+        return {
+          handled: false,
+          message: "Ignored payment without a checkout binding.",
+        };
       }
+
+      const paymentStatus = isAuthorizedPayment
+        ? resource.payment?.status || resource.status
+        : resource.status;
+      const billingStatus = mapPaymentStatus(paymentStatus);
+      if (!billingStatus) {
+        return {
+          handled: false,
+          message: `Ignored non-final payment status ${String(paymentStatus || "unknown")}.`,
+        };
+      }
+
+      const { applyClientBillingWebhookEvent } = await import("./repository.js");
+      const result = await applyClientBillingWebhookEvent({
+        eventId,
+        eventTimestamp,
+        eventType: "payment",
+        clientId: binding.clientId,
+        plan: binding.plan,
+        status: billingStatus,
+        providerName: "mercadopago",
+        subscriptionId: preapprovalId,
+        payerEmail: String(resource.payer?.email || "").trim(),
+        updatedBy: "mercadopago_webhook",
+      });
+      return formatWebhookApplyResult(
+        result,
+        `Processed payment ${resourceId}`
+      );
     }
 
     if (action) {

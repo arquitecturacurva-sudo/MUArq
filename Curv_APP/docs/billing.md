@@ -86,14 +86,34 @@ Subscribe to:
 
 Copy the **secret signature** into `MP_WEBHOOK_SECRET`.
 
-### 3. Checkout flow
+### 3. Checkout flow (payment → studio → access)
 
 1. User clicks **Activar BASE** or **Elegir PRO** in Home.
-2. Frontend calls `POST /api/billing/create-checkout`.
-3. Server creates a **pending preapproval** linked to `clientId` via `external_reference`.
-4. User is redirected to Mercado Pago `init_point`.
-5. On authorization/payment, webhook updates `clients/{clientId}.billing`.
-6. User clicks **Ya pagué** or refreshes → app reads updated billing.
+2. Frontend calls `POST /api/billing/create-checkout` with the Firebase ID token. The server verifies the
+   token and `clients/{clientId}/members/{uid}`.
+3. Server reads `auto_recurring` (amount, frequency, currency) from the configured BASE/PRO
+   `preapproval_plan`, then creates a **studio-owned preapproval** (`POST /preapproval`, no plan id) with
+   `status: "pending"`, `external_reference = clientId`, `payer_email` and `back_url`. No `card_token_id` is
+   sent: Mercado Pago rejects a pending preapproval that carries a payment method. The generic plan link is
+   never returned.
+4. Server writes `billingCheckouts/{preapprovalId}` = `{ clientId, plan, uid, providerName, createdAt }`.
+   This is the trusted binding; clients cannot read or write it (no rule matches → deny).
+5. User is redirected to the preapproval `init_point` and pays there.
+6. Webhook (`subscription_preapproval`, `subscription_authorized_payment`, `payment`) re-fetches the signed
+   resource, resolves its preapproval id, looks up `billingCheckouts/{id}` and applies the change to
+   **that** studio with **that** plan. Unbound subscriptions (e.g. paid through a generic plan link) and
+   subscriptions whose `external_reference` disagrees with the binding are ignored.
+   - `authorized` preapproval → `active`; `paused` / `cancelled` → `inactive`; `pending` → ignored.
+   - Payment `approved` → `active`; `rejected` / `cancelled` / `refunded` / `charged_back` → `inactive`;
+     `pending` / `in_process` → ignored.
+7. Mercado Pago redirects to `back_url` (`/?checkout=success`). The app strips the marker and re-reads
+   billing every 3 s (up to 60 s) until `resolveClientAccess` returns `active`. **Ya pagué** still forces a
+   re-read.
+
+`api/billing/billing-flow.test.js` exercises this whole circuit against an in-memory Firestore and a fake
+Mercado Pago API.
+
+Subscribe the webhook to **subscription_preapproval**, **subscription_authorized_payment** and **payment**.
 
 ### 4. Desktop app
 

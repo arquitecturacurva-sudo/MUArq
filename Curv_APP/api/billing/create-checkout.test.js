@@ -146,8 +146,33 @@ describe("billing create-checkout handler", () => {
       expect.objectContaining({
         clientId: "client-a",
         plan: "PRO",
+        uid: "user-a",
         email: "user@example.com",
       })
     );
+  });
+
+  it("binds checkout to the verified uid, never to a client-supplied one", async () => {
+    mocks.verifyIdToken.mockResolvedValueOnce({ uid: "user-a" });
+    mocks.memberGet.mockResolvedValueOnce({ exists: true });
+    const res = makeRes();
+
+    await handler(
+      makeReq({
+        authorization: "Bearer valid",
+        body: {
+          clientId: "client-a",
+          plan: "BASE",
+          uid: "someone-else",
+          cardTokenId: "ignored-token",
+        },
+      }),
+      res
+    );
+
+    expect(res.statusCode).toBe(200);
+    const input = mocks.createCheckout.mock.calls[0][0];
+    expect(input.uid).toBe("user-a");
+    expect(input).not.toHaveProperty("cardTokenId");
   });
 });
