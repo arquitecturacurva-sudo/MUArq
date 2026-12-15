@@ -42,7 +42,6 @@ export default async function handler(req, res) {
     const clientId = String(payload?.clientId || "").trim();
     const plan = payload?.plan;
     const email = String(payload?.email || "").trim() || undefined;
-    const cardTokenId = String(payload?.cardTokenId || "").trim() || undefined;
 
     if (!clientId) {
       return res.status(400).json({ error: "Missing clientId." });
@@ -65,8 +64,8 @@ export default async function handler(req, res) {
     const checkout = await provider.createCheckout({
       clientId,
       plan,
+      uid: decodedToken.uid,
       email,
-      cardTokenId,
       successUrl,
       cancelUrl,
     });

@@ -271,3 +271,85 @@ export const getClientSubscriptionId = async (clientId) => {
     String(data.stripe?.subscriptionId || "").trim()
   );
 };
+
+/**
+ * @typedef {Object} CheckoutBinding
+ * @property {string} subscriptionId
+ * @property {string} clientId
+ * @property {BillingPlan} plan
+ * @property {string} uid
+ * @property {string} providerName
+ * @property {string} createdAt
+ */
+
+/**
+ * Records, server-side only, which studio (client) and plan a provider
+ * subscription was created for. Webhooks trust this binding rather than any
+ * field the payer could influence.
+ *
+ * @param {{subscriptionId: string, clientId: string, plan: BillingPlan, uid: string, providerName: string}} input
+ * @returns {Promise<CheckoutBinding>}
+ */
+export const recordCheckoutBinding = async ({
+  subscriptionId,
+  clientId,
+  plan,
+  uid,
+  providerName,
+}) => {
+  const normalizedSubscriptionId = String(subscriptionId || "").trim();
+  const normalizedClientId = String(clientId || "").trim();
+  const normalizedUid = String(uid || "").trim();
+  const normalizedProviderName = String(providerName || "").trim();
+  const normalizedPlan = normalizePlan(plan, "");
+
+  if (
+    !normalizedSubscriptionId ||
+    !normalizedClientId ||
+    !normalizedUid ||
+    !normalizedProviderName ||
+    !normalizedPlan
+  ) {
+    throw new Error("Invalid checkout binding.");
+  }
+
+  /** @type {CheckoutBinding} */
+  const binding = {
+    subscriptionId: normalizedSubscriptionId,
+    clientId: normalizedClientId,
+    plan: normalizedPlan,
+    uid: normalizedUid,
+    providerName: normalizedProviderName,
+    createdAt: new Date().toISOString(),
+  };
+
+  await adminDb
+    .collection("billingCheckouts")
+    .doc(normalizedSubscriptionId)
+    .set(binding);
+
+  return binding;
+};
+
+/**
+ * @param {string} subscriptionId
+ * @returns {Promise<CheckoutBinding | null>}
+ */
+export const getCheckoutBinding = async (subscriptionId) => {
+  const id = String(subscriptionId || "").trim();
+  if (!id) return null;
+  const snapshot = await adminDb.collection("billingCheckouts").doc(id).get();
+  if (!snapshot.exists) return null;
+  const data = snapshot.data() || {};
+  const clientId = String(data.clientId || "").trim();
+  const plan = normalizePlan(data.plan, "");
+  if (!clientId || !plan) return null;
+  return {
+    subscriptionId: id,
+    clientId,
+    plan,
+    uid: String(data.uid || "").trim(),
+    providerName: String(data.providerName || "").trim(),
+    createdAt: String(data.createdAt || "").trim(),
+  };
+};

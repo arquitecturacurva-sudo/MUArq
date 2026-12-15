@@ -88,6 +88,13 @@ import {
 import { resolveClientAccess, type ClientAccess, type ClientBilling } from "./lib/billing";
 import { createCheckout } from "./lib/billing/billingService";
 import {
+  CHECKOUT_CONFIRM_INTERVAL_MS,
+  readCheckoutReturn,
+  shouldKeepConfirmingCheckout,
+  stripCheckoutReturn,
+  type CheckoutReturn,
+} from "./lib/billing/checkoutReturn";
+import {
   fetchProjectSnapshotByClient,
   getProjectSyncEntryByClient,
   getRemoteSnapshotDescriptor,
@@ -165,6 +172,11 @@ export default function App() {
   const [clientAccess,setClientAccess]=useState<ClientAccess>(() => resolveClientAccess(null));
   const [billingRefreshTick,setBillingRefreshTick]=useState(0);
   const [checkoutBusyPlan, setCheckoutBusyPlan] = useState<ClientPlan | null>(null);
+  // Set when Mercado Pago redirects back to back_url (`?checkout=success|cancel`).
+  const [checkoutReturn,setCheckoutReturn]=useState<CheckoutReturn | null>(() => (
+    typeof window === "undefined" ? null : readCheckoutReturn(window.location.search)
+  ));
+  const checkoutConfirmAttemptsRef = React.useRef(0);
   const [projects,setProjects]=usePersistentState<ProjectRecord[]>("app.projects",[],isProjectRecordArray);
   const [activeProjectId,setActiveProjectId]=usePersistentState("app.activeProjectId","",isString);
   const [route,setRoute]=usePersistentState<AppRoute>(
@@ -932,6 +944,29 @@ export default function App() {
       cancelled = true;
     };
   }, [activeClientId, authUser, billingRefreshTick]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    // Runs once on boot: the marker only matters for the redirect that carried it.
+    const marker = readCheckoutReturn(window.location.search);
+    if (!marker) return;
+    window.history.replaceState(window.history.state, "", stripCheckoutReturn(window.location.href));
+    if (marker === "cancel") setCheckoutReturn(null);
+  }, []);
+
+  useEffect(() => {
+    if (checkoutReturn !== "success" || !authUser || !activeClientId) return;
+    if (!shouldKeepConfirmingCheckout(clientAccess, checkoutConfirmAttemptsRef.current)) {
+      setCheckoutReturn(null);
+      return;
+    }
+    // The webhook can land a few seconds after the redirect: re-read billing until active.
+    const timer = window.setTimeout(() => {
+      checkoutConfirmAttemptsRef.current += 1;
+      setBillingRefreshTick((n) => n + 1);
+    }, CHECKOUT_CONFIRM_INTERVAL_MS);
+    return () => window.clearTimeout(timer);
+  }, [activeClientId, authUser, checkoutReturn, clientAccess]);
 
   const clearScheduledProjectRetry = useCallback((projectId: string) => {
     const timer = retryTimersRef.current.get(projectId);
@@ -2346,6 +2381,7 @@ export default function App() {
         onRefreshBilling={() => setBillingRefreshTick((n) => n + 1)}
         onStartCheckout={handleStartCheckout}
         checkoutBusyPlan={checkoutBusyPlan}
+        checkoutConfirming={checkoutReturn === "success"}
         newProjectName={newProjectName}
         setNewProjectName={setNewProjectName}
         newProjectClient={newProjectClient}
