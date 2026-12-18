@@ -60,6 +60,7 @@ test("login, crear proyecto y exportar propuesta en PDF", async ({ page }) => {
   await test.step("login", async () => {
     await page.goto("/");
     await page.getByRole("button", { name: "Iniciar sesión" }).first().click();
+    await expect(page.getByRole("heading", { name: "Inicia sesión" })).toBeVisible();
     await page.getByPlaceholder("correo@empresa.com").fill(email);
     await page.locator('input[type="password"]').fill(password);
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
@@ -69,6 +70,7 @@ test("login, crear proyecto y exportar propuesta en PDF", async ({ page }) => {
 
   await test.step("crear proyecto", async () => {
     await page.getByRole("button", { name: "Nuevo proyecto" }).first().click();
+    await expect(page.getByRole("dialog").getByText("Fases activas")).toBeVisible();
     await page.getByLabel("Nombre del proyecto").fill(projectName);
     await page.getByLabel("Cliente").fill("Cliente E2E");
     await page.getByRole("button", { name: "Crear proyecto" }).click();
