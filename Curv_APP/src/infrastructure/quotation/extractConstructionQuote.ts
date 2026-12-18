@@ -1,3 +1,4 @@
+import { jointRows } from "../../domain/quotation/jointQuote";
 import type { QuoteExtraction } from "../../domain/quotation/documentImport";
 import { parseConstructionNumber } from "../../domain/quotation/documentImport";
 import type { QuotePage, QuoteToken } from "../../domain/quotation/quoteLayout";
@@ -118,9 +119,55 @@ export async function extractConstructionQuote(file: File, signal: AbortSignal, 
               const sparse = mergeQuotePage(embedded, {...embedded, tokens:await recognize(), method:"ocr"});
               const score = (layout: QuotePage) => parseConstructionQuote([layout]).partidas.reduce((sum, row) => sum + 1 + [row.parcial,row.cantidad,row.precioUnitario].filter(n => parseConstructionNumber(n) !== null).length, 0);
               // Select a complete pass: mixing two OCR passes can duplicate or shift table cells.
-              if (score(sparse) > score(result)) result = sparse;
+              if (jointRows(sparse) || score(sparse) > score(result)) result = sparse;
             }
             finally { if (!signal.aborted) await reader.setParameters({tessedit_pageseg_mode:PSM.AUTO}); }
+          }
+          // Narrow ruled columns are often ignored by full-page OCR. Read their cells
+          // in one vertically spaced image, preserving each row's position even for blanks.
+          const parsed = parseConstructionQuote([result]).partidas;
+          const item = result.tokens.find(t=>/^[íi]tem$/i.test(t.text));
+          if (item && item.width>0 && item.height>0 && parsed.some(r=>!r.codigo) && parsed.length <= 150) {
+            const {PSM} = await import("tesseract.js");
+            const strip = document.createElement("canvas");
+            strip.width = 240;
+            strip.height = parsed.length * 72;
+            const ctx = strip.getContext("2d")!;
+            ctx.fillStyle = "white";
+            ctx.fillRect(0,0,strip.width,strip.height);
+            const center = (item.x+item.width/2)*scale;
+            const width = Math.round(item.width*scale*1.23);
+            parsed.forEach(({region}, index)=>{
+              if (!region) return;
+              const middle = (region.y+region.height/2)*scale;
+              const left = Math.round(center-width/2);
+              const h = Math.round(item.height*scale);
+              const top = Math.round(middle)-h;
+              const pixels = context.getImageData(left,top,width,h*2).data;
+              const border = (y:number)=>{
+                let ink = 0;
+                for(let x=0;x<width;x++) if(pixels[(y*width+x)*4]<160) ink++;
+                return ink > width*.8;
+              };
+              let lo=h,hi=h;
+              while(lo>0 && !border(lo)) lo--;
+              while(hi<2*h && !border(hi)) hi++;
+              const height = hi-lo-5;
+              if(lo===0 || hi===2*h || height<8) return;
+              ctx.drawImage(canvas,left,top+lo+3,width,height,60,72*index+8,106,56);
+            });
+            await reader.setParameters({tessedit_pageseg_mode:PSM.SINGLE_BLOCK,tessedit_char_whitelist:"0123456789."});
+            try {
+              const codes = await awaitQuoteOperation(reader.recognize(strip),signal);
+              for(const word of codes.data.words){
+                const row = parsed[Math.floor((word.bbox.y0+word.bbox.y1)/144)];
+                const code = word.text;
+                if(word.confidence<70 || !row?.region || row.codigo || !/^\d+(?:\.\d+)*$/.test(code)) continue;
+                result.tokens.push({text:code,x:item.x,width:item.width,y:row.region.y,height:row.region.height,confidence:word.confidence});
+              }
+            } finally {
+              if(!signal.aborted) await reader.setParameters({tessedit_pageseg_mode:PSM.AUTO,tessedit_char_whitelist:""});
+            }
           }
           // Mixed means PDF glyphs plus OCR, not two recognition passes on a scan.
           return {...result, method:embedded.tokens.length ? result.method : "ocr"};

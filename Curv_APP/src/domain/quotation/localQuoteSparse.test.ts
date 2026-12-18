@@ -1,4 +1,7 @@
 import { expect, it } from "vitest";
+import { createSpecializedQuoteParts, SPANISH_QUOTE_EXAMPLE } from "./documentImport";
+import { calculateQuotationTotals } from "./quotationRules";
+import { prepareQuoteRows, applyQuoteBatch, isQuoteReviewed } from "./quoteReview";
 import { parseConstructionQuote } from "./localQuoteParser";
 import type { QuoteToken } from "./quoteLayout";
 const line=(y:number, cells:[string,number,number?][]):QuoteToken[]=>cells.map(([text,x,width])=>({text,x,y,width:width??text.length*6,height:12}));
@@ -24,4 +27,58 @@ it("reads split centered headers, missing item codes and summary alongside payme
     expect(doc).toMatchObject({total:"315.65",igvPct:"18",supervisionPct:null});
     expect(doc.advertencias.join(" ")).toContain("7% Utilidad 17.50");
   }
+});
+
+function withCharges(fee = "20.00", total = "339.25") {
+  return parseConstructionQuote([{page:1,width:700,height:900,method:"ocr",tokens:[
+    ...tokens.filter(t=>t.y<=280),
+    ...line(305,[["8%MAQ. G.O",450],[fee,570]]),
+    ...line(330,[["7% Utilidad",450],["17.50",570]]),
+    ...line(355,[["SUBTOTAL",450],["287.50",570]]),
+    ...line(380,[["I.G.V 18%",450],["51.75",570]]),
+    ...line(405,[["TOTAL (S/.)",450],[total,570]]),
+  ]}]);
+}
+
+it("applies verified supplier charges to imported rows only and preserves them on reload",()=>{
+  const document = withCharges();
+  expect(document.verifiedCharges).toEqual({obraPct:8,utilidadPct:7});
+  expect(document.preciosIncluyenIgv).toBe(false);
+  const rows = applyQuoteBatch(applyQuoteBatch(prepareQuoteRows(document),"unit"),"global");
+  const parts = createSpecializedQuoteParts(rows.map(r=>({...r,reviewed:isQuoteReviewed(r)})),
+    {...SPANISH_QUOTE_EXAMPLE,document},{startId:1,batchId:"test",currency:"PEN",prices:"net",igvPct:18,acknowledgeCurrency:false});
+  const restored = JSON.parse(JSON.stringify(parts));
+  expect(calculateQuotationTotals(restored,0,0,18)).toMatchObject({obraMonto:20,utilidadMonto:17.5,total:339.25});
+  expect(calculateQuotationTotals([...parts,{...parts[0],documentImport:undefined}],0,0,18).total).toBeCloseTo(433.65);
+});
+
+it("keeps warnings and avoids automatic charges if the fee or final total differs",()=>{
+  for(const document of [withCharges("20.01"),withCharges("20.00","339.24")]){
+    expect(document.verifiedCharges).toBeUndefined();
+    expect(document.advertencias.join(" ")).toContain("Utilidad");
+    expect(document.preciosIncluyenIgv).toBeNull();
+  }
+});
+
+function readPayment(...lines:string[]) {
+  return parseConstructionQuote([{page:1,width:700,height:900,method:"ocr",
+    tokens:lines.flatMap((text,i)=>line(50+i*30,[[text,20]]))}]);
+}
+
+it("separates payment conditions from fees on the same scan line",()=>{
+  const doc = parseConstructionQuote([{page:1,width:700,height:900,method:"ocr",tokens:[
+    ...line(50,[["FORMA DE PAGO: 70% ADELANDO, 30% SALDO",20],["7% Utilidad",450],["524.30",570]]),
+  ]}]);
+  expect(doc.paymentTerms).toBe("70% adelanto, 30% saldo");
+  expect(doc.advertencias.join(" ")).toContain("7% Utilidad");
+  expect(doc.partidas).toHaveLength(0);
+});
+
+it("accepts complete payment terms and preserves the project terms if incomplete or conflicting",()=>{
+  expect(readPayment("Condiciones de pago: Al contado").paymentTerms).toBe("Al contado");
+  expect(readPayment("PAGO: 60 % al inicio y 40 % al entregar").paymentTerms).toBe("60% al inicio y 40% al entregar");
+  expect(readPayment("Forma de pago: 70% adelanto, 20% saldo").paymentTerms).toBeUndefined();
+  expect(readPayment("PAGO: 70% ADELANTO").paymentTerms).toBeUndefined();
+  expect(readPayment("PAGO: Al contado","PAGO: A crédito").paymentTerms).toBeUndefined();
+  expect(readPayment("GARANTÍA: 12 meses").paymentTerms).toBeUndefined();
 });

@@ -95,6 +95,7 @@ export function LayoutQa() {
       onOpenDashboard={() => setPage("dashboard")}
       onOpenDemos={() => setPage("demos")}
     >
+      {page !== "workspace" && <Button variant="brand" onClick={()=>window.location.assign("../quotation/index.html?ocr=joint")}>Importar cotización</Button>}
       {page === "workspace" && <Button variant="outline" onClick={() => setPage("demos")}>Cambiar proyecto</Button>}
     </AppHeader>
   );
@@ -106,11 +107,11 @@ export function LayoutQa() {
         <main className="mx-auto grid w-full max-w-[1228px] gap-5 px-6 py-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Recorrido visual · PR #11</p>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Curv · Espacio de prueba</p>
               <h1 className="m-0 text-3xl font-semibold">{page === "dashboard" ? "Dashboard" : "Explorar proyectos demo"}</h1>
-              <p className="mb-0 mt-2 text-muted-foreground">Interfaz real con datos de ejemplo; los cambios de esta prueba se guardan solo en este navegador.</p>
+              <p className="mb-0 mt-2 text-muted-foreground">Los cambios que hagas en estos proyectos se guardan en este navegador.</p>
             </div>
-            <Pill tone="info"><ShieldCheck className="mr-1 size-3.5" aria-hidden /> Sin conexión a Firebase</Pill>
+            <Pill tone="info"><ShieldCheck className="mr-1 size-3.5" aria-hidden /> Datos de ejemplo</Pill>
           </div>
 
           {page === "dashboard" && <>
@@ -135,8 +136,8 @@ export function LayoutQa() {
 
           <DemoCards definitions={DEMO_DEFINITIONS} onOpenDemo={openProject} />
           <Card className="p-4">
-            <h2 className="m-0 text-lg font-semibold">Qué puedes probar aquí</h2>
-            <p className="mb-0 mt-2 text-sm text-muted-foreground">Abre un proyecto, cambia de fase, entra en cualquiera de las nueve herramientas, edita campos, revisa la ficha y pliega el menú lateral. Las operaciones de nube y exportación no están conectadas en esta página de evaluación.</p>
+            <h2 className="m-0 text-lg font-semibold">Explora el estudio</h2>
+            <p className="mb-0 mt-2 text-sm text-muted-foreground">Abre un proyecto, cambia de fase, entra en cualquiera de las nueve herramientas, edita campos, revisa la ficha y pliega el menú lateral. La sincronización y la exportación están desactivadas en la demo.</p>
           </Card>
         </main>
       </div>

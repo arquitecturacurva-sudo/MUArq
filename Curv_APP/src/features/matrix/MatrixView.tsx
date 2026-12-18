@@ -97,7 +97,7 @@ export function MatrixView({toolId, onPrint, state}: {toolId: string; onPrint: (
               <span style={{fontWeight:500,fontSize:14,textTransform:"uppercase",letterSpacing:0,color:DK}}>{etapa}</span>
               <span style={{fontSize:14,color:UI.textMuted,marginLeft:"auto"}}>{its.filter(i=>i.on).length} / {its.length} incluidos</span>
             </div>
-            <div className="workspace-table" tabIndex={0} role="region" aria-label="Tabla de datos"><table style={{width:"100%",borderCollapse:"collapse",border:"1px solid #E5DDD0",borderTop:"none"}}>
+            <div className="workspace-table studio-grid studio-matrix" tabIndex={0} role="region" aria-label="Tabla de datos"><table style={{width:"100%",borderCollapse:"collapse",border:"1px solid #E5DDD0",borderTop:"none"}}>
               <thead><tr style={{background:"#F8F6F1"}}>
                 <th style={{padding:"5px 8px",fontSize:14,fontWeight:700,color:UI.textMuted,width:28}}></th>
                 <th style={{padding:"5px 8px",fontSize:14,fontWeight:700,color:UI.textMuted,textAlign:"left"}}>Entregable</th>
@@ -109,17 +109,17 @@ export function MatrixView({toolId, onPrint, state}: {toolId: string; onPrint: (
               <tbody>
                 {its.map((it,i)=>(
                   <tr key={it.id} style={{background:i%2?UI.card:UI.panel,opacity:it.on?1:0.4}}>
-                    <td style={{padding:"7px 8px",textAlign:"center"}}>
+                    <td data-field="Incluir" style={{padding:"7px 8px",textAlign:"center"}}>
                       <Checkbox checked={it.on} onCheckedChange={()=>togItem(it.id)} aria-label={`${it.on?"Excluir":"Incluir"} ${it.entregable}`} />
                     </td>
-                    <td style={{padding:"7px 8px",fontSize:14,color:it.on?DK:"#BBB"}}>
+                    <td data-field="Entregable" style={{padding:"7px 8px",fontSize:14,color:it.on?DK:"#BBB"}}>
                       <div>{it.entregable}</div>
                       {getNotaPersonalizada(it) && <div style={{fontSize:14,color:UI.textMuted,marginTop:2}}>{getNotaPersonalizada(it)}</div>}
                     </td>
-                    <td style={{padding:"7px 8px",fontSize:14,textAlign:"center",color:UI.textMuted}}>{it.formato}</td>
-                    <td style={{padding:"7px 8px",fontSize:14,textAlign:"center",color:UI.textMuted}}>{it.cantidad}</td>
-                    <td style={{padding:"7px 8px",fontSize:14,color:UI.textMuted,fontStyle:"italic"}}>{it.notas}</td>
-                    <td style={{padding:"7px 4px",textAlign:"center"}}><button onClick={()=>delItem(it.id)} style={{background:"none",border:"none",color:"#DDD",cursor:"pointer",fontSize:13,lineHeight:1,padding:0}}>×</button></td>
+                    <td data-field="Formato" style={{padding:"7px 8px",fontSize:14,textAlign:"center",color:UI.textMuted}}>{it.formato}</td>
+                    <td data-field="Cantidad" style={{padding:"7px 8px",fontSize:14,textAlign:"center",color:UI.textMuted}}>{it.cantidad}</td>
+                    <td data-field="Notas" style={{padding:"7px 8px",fontSize:14,color:UI.textMuted,fontStyle:"italic"}}>{it.notas}</td>
+                    <td data-field="" style={{padding:"7px 4px",textAlign:"center"}}><Button type="button" variant="ghost" size="icon-sm" className="studio-remove" aria-label={"Eliminar entregable "+it.entregable} onClick={()=>delItem(it.id)}>×</Button></td>
                   </tr>
                 ))}
               </tbody>

@@ -16,10 +16,28 @@ export function calculateQuotationTotals(partidas: CotPartida[], ggPct: number, 
   const subtotalPartidas = partidas.reduce((acc, item) => acc + calculateQuotationPart(item).subTotal, 0);
   const ggMonto = subtotalPartidas * ((Number(ggPct) || 0) / 100);
   const supMonto = subtotalPartidas * ((Number(supPct) || 0) / 100);
-  const baseImponible = subtotalPartidas + ggMonto + supMonto;
+  // Supplier charges apply only to the imported rows, never to the rest of the project.
+  let obraMonto = 0, utilidadMonto = 0, jointWork = 0, jointSupervision = 0;
+  for (const item of partidas) {
+    const charges = item.documentImport?.charges;
+    const base = calculateQuotationPart(item).subTotal;
+    if (!item.documentImport?.excludeCharges) {
+      jointWork += base * (item.documentImport?.workPct ?? 0) / 100;
+      jointSupervision += base * (item.documentImport?.supervisionPct ?? 0) / 100;
+    }
+    if (!charges) continue;
+    obraMonto += base * charges.obraPct / 100;
+    utilidadMonto += base * charges.utilidadPct / 100;
+  }
+  obraMonto = Math.round(obraMonto * 100) / 100;
+  utilidadMonto = Math.round(utilidadMonto * 100) / 100;
+  // Keep all digits until the combined amount is rounded, as in the source footer.
+  const jointTotal = Math.round((jointWork + jointSupervision)*100)/100;
+  const rounding = Math.round((jointTotal - Math.round(jointWork*100)/100 - Math.round(jointSupervision*100)/100)*100)/100;
+  const baseImponible = subtotalPartidas + ggMonto + supMonto + obraMonto + utilidadMonto + jointTotal;
   const igvMonto = baseImponible * ((Number(igvPct) || 0) / 100);
   const total = baseImponible + igvMonto;
-  return { subtotalPartidas, ggMonto, supMonto, baseImponible, igvMonto, total };
+  return { jointWork, jointSupervision, rounding, obraMonto, utilidadMonto, subtotalPartidas, ggMonto, supMonto, baseImponible, igvMonto, total };
 }
 
 export function groupQuotationParts(partidas: CotPartida[], categorias: string[]) {

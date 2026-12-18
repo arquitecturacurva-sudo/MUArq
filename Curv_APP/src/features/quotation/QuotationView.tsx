@@ -2,10 +2,14 @@ import React, { useEffect, useMemo, useState } from "react";
 import { assertQuotationImportSize } from "../../domain/quotation/documentImport";
 import { ConstructionQuoteImport } from "./ConstructionQuoteImport";
 import { StepNav } from "../ui/kit/stepNav";
-import { cardS, lb, si, UI, G, DK } from "../ui/tokens";
-import { InlineEmptyStateCard, Fld, Inp, Btn } from "../ui/form-primitives";
+import { cardS, lb, G, DK } from "../ui/tokens";
+import { Fld, Inp, Btn } from "../ui/form-primitives";
 import { DocHeader } from "../ui/documentHeader";
-import { COT_CATEGORIES_BASE, COT_UNITS } from "../../domain/project/toolDefaults";
+import { QuotationTable } from "./QuotationTable";
+import { Button, Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription, Input, Pill } from "../ui/kit";
+import { Settings2, Layers3, Percent, ReceiptText, Wallet, Plus, ChevronLeft, ChevronRight, Check, ArrowRight } from "lucide-react";
+import { QuotationItem } from "./QuotationItem";
+import { COT_CATEGORIES_BASE } from "../../domain/project/toolDefaults";
 import type { CotPartida } from "../../domain/project/construction";
 import { newCotPartida } from "../../domain/project/construction";
 import { calculateQuotationPart, calculateQuotationTotals, groupQuotationParts } from "../../domain/quotation/quotationRules";
@@ -14,34 +18,39 @@ import type { QuotationViewServices } from "../../application/quotation/quotatio
 
 export function QuotationView({toolId, onPrint, state, services}: {toolId: string; onPrint: () => void; state: QuotationState; services: QuotationViewServices}) {
   const {step:[step,setStep],cl:[cl,scl],pr:[pr,spr],cod:[cod,scod],ub:[ub,sub],fe:[fe,sfe],categorias:[categorias,setCategorias],newCategoria:[newCategoria,setNewCategoria],nextId:[nextId,setNextId],partidas:[partidas,setPartidas],nCuenta:[nCuenta,sNCuenta],banco:[banco,sBanco],cci:[cci,sCci],ggPct:[ggPct,sGgPct],supPct:[supPct,sSupPct],igvPct:[igvPct,sIgvPct],condPago:[condPago,sCondPago],obs:[obs,sObs],showPendingOcrOnly:[showPendingOcrOnly,setShowPendingOcrOnly]} = state;
-  const [specializedImportOpen, setSpecializedImportOpen] = useState(false);
+  const pdfPicker = React.useRef<HTMLInputElement>(null);
+  const [importRequest, setImportRequest] = useState<{file: File | null} | null>(null);
+  const [lastImport, setLastImport] = useState<{
+    count: number; parts: CotPartida[]; categories:string[]; undo: ()=>void; terms:string; rates:number[];
+  } | null>(null);
+  const canUndo = lastImport && lastImport.terms===condPago &&
+    lastImport.rates.every((rate,index)=>rate===[ggPct,supPct,igvPct][index]) &&
+    lastImport.parts===partidas && lastImport.categories.length===categorias.length &&
+    lastImport.categories.every((name,index)=>name===categorias[index]);
+  // The legacy empty editor creates one untouched starter row. It is not a quoted item.
+  const existingParts = partidas.length===1 && nextId===2 &&
+    JSON.stringify(partidas[0])===JSON.stringify(newCotPartida(1,COT_CATEGORIES_BASE[0])) ? [] : partidas;
+  const readPdf = (file?: File)=>{
+    if (file) setImportRequest({file});
+  };
   const categoriasSafe = useMemo(() => (
     categorias.length ? categorias : COT_CATEGORIES_BASE
   ), [categorias]);
-  const pendingOcrCount = useMemo(() => (
-    partidas.filter((item) => !!item.importSource && item.reviewStatus === "pending").length
-  ), [partidas]);
   const flaggedPartidaCount = useMemo(() => (
     partidas.filter((item) => (Number(item.cant) || 0) <= 0 || calculateQuotationPart(item).precioUnitario <= 0).length
   ), [partidas]);
-  const visiblePartidas = useMemo(() => (
-    showPendingOcrOnly
-      ? partidas.filter((item) => !!item.importSource && item.reviewStatus === "pending")
-      : partidas
-  ), [partidas, showPendingOcrOnly]);
+  const [settings,setSettings] = useState(false);
+  const [editing,setEditing] = useState<number|null>(null);
+  const [resetKey,setResetKey] = useState(0);
+  // Freeze the visible order while editing so a change of price or status cannot skip a row.
+  const [editOrder,setEditOrder] = useState<number[]>([]);
+  const editingIndex = editing===null ? -1 : editOrder.indexOf(editing);
+  const selectedItem = partidas.find(item=>item.id===editing);
 
   useEffect(() => {
     const maxId = partidas.reduce((max, item) => Math.max(max, Number(item?.id) || 0), 0);
     if (nextId <= maxId) setNextId(maxId + 1);
   }, [nextId, partidas, setNextId]);
-
-  const upPartString = (id: number, key: "categoria" | "codPartida" | "descripcion" | "und", value: string) => {
-    setPartidas((prev: CotPartida[]) => prev.map((item) => item.id === id ? {...item, [key]: value} : item));
-  };
-  const upPartNumber = (id: number, key: "cant" | "manoObra" | "materiales" | "utilidadPct" | "riesgoPct", value: string) => {
-    const n = Number(value) || 0;
-    setPartidas((prev: CotPartida[]) => prev.map((item) => item.id === id ? {...item, [key]: n} : item));
-  };
 
   const addCategoria = () => {
     const name = newCategoria.trim();
@@ -55,8 +64,9 @@ export function QuotationView({toolId, onPrint, state, services}: {toolId: strin
   };
 
   const addPartida = () => {
+    setResetKey(n=>n+1); setShowPendingOcrOnly(false);
     const categoriaDefault = categoriasSafe[0] || "General";
-    const id = nextId;
+    const id = nextId; setEditOrder([...partidas.map(item=>item.id),id]); setEditing(id);
     setPartidas((prev: CotPartida[]) => [...prev, newCotPartida(id, categoriaDefault)]);
     setNextId((n) => n + 1);
   };
@@ -64,7 +74,7 @@ export function QuotationView({toolId, onPrint, state, services}: {toolId: strin
   const markOcrRowsReviewed = (ids?: number[]) => {
     const idSet = ids ? new Set(ids) : null;
     const targetIds = partidas
-      .filter((item) => !!item.importSource && item.reviewStatus === "pending" && (!idSet || idSet.has(item.id)))
+      .filter((item) => !!item.importSource && item.reviewStatus === "pending" && !(item.documentImport?.unpriced && !calculateQuotationPart(item).precioUnitario) && (!idSet || idSet.has(item.id)))
       .map((item) => item.id);
     const targetSet = new Set(targetIds);
     const reviewedCount = targetIds.length;
@@ -82,176 +92,88 @@ export function QuotationView({toolId, onPrint, state, services}: {toolId: strin
 
   const calcPartida = calculateQuotationPart;
   const sums = useMemo(() => calculateQuotationTotals(partidas, ggPct, supPct, igvPct), [ggPct, igvPct, partidas, supPct]);
+  const hasJoint = partidas.some(p=>p.documentImport?.supervisionPct!==undefined);
+  const jointEnabled = partidas.some(p=>p.documentImport?.supervisionPct!==undefined && !p.documentImport.excludeCharges);
+  const jointLines = [
+    ...(sums.jointWork ? [["Utilidad y costos de obra",services.formatMoney(sums.jointWork)]] : []),
+    ...(sums.jointSupervision ? [["Supervisión del PDF",services.formatMoney(sums.jointSupervision)]] : []),
+    ...(sums.rounding ? [["Ajuste de redondeo",services.formatMoney(sums.rounding)]] : []),
+  ];
+  const unpricedCount = partidas.filter(p=>p.documentImport?.unpriced && !calculateQuotationPart(p).precioUnitario).length;
   const partidasByCategory = useMemo(() => groupQuotationParts(partidas, categoriasSafe), [categoriasSafe, partidas]);
 
-  const showCotEmpty = step === 1 && !String(cl).trim() && !String(pr).trim() && !partidas.length;
   const ST = ["Partidas y categorías","Documento final"];
 
   return (
-    <div>
+    <div className="qi-view">
       <StepNav steps={ST} current={step} onSelect={setStep} allowAhead />
 
       {step === 1 && (
-        <div>
-          {showCotEmpty && (
-            <InlineEmptyStateCard
-              title="Empieza tu cotización"
-              context="Crea categorías y partidas para calcular automáticamente precio unitario y total para cliente."
-              build="Una cotización de obra clara por partida, lista para presentar."
-              first="Cliente, proyecto y al menos una partida con mano de obra y materiales."
-              unlock="Podrás generar el documento final con subtotales, GG, supervisión e IGV."
-            />
-          )}
-
-          <div style={{...cardS,padding:18}}>
-            <div style={{...lb,color:G,marginBottom:8}}>Datos base de cotización</div>
-            <div data-tool-grid style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr",gap:14}}>
-              <Fld label="Cliente"><Inp value={cl} onChange={scl} placeholder="Nombre del cliente"/></Fld>
-              <Fld label="Proyecto"><Inp value={pr} onChange={spr} placeholder="Nombre del proyecto"/></Fld>
-              <Fld label="Código"><Inp value={cod} onChange={scod} placeholder="COT-001"/></Fld>
-              <Fld label="Ubicación"><Inp value={ub} onChange={sub} placeholder="Ciudad / distrito"/></Fld>
-            </div>
-            <div data-tool-grid style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
-              <Fld label="Fecha"><Inp type="date" value={fe} onChange={sfe}/></Fld>
-            </div>
+        <div className="qi-edit" onDragOver={e=>{if(services.extractDocument)e.preventDefault()}}
+          onDrop={e=>{e.preventDefault();if(services.extractDocument && e.dataTransfer.files.length===1) readPdf(e.dataTransfer.files[0])}}>
+          <input hidden ref={pdfPicker} type="file" accept=".pdf,application/pdf" onChange={e=>{readPdf(e.target.files?.[0]);e.target.value=""}}/>
+          <div className="qt-banner">
+            <div><small>{cod||"Sin código"} · {cl||"Sin cliente"}</small><h2>{pr||"Nueva cotización"}</h2></div>
+            <Button variant="outline" size="sm" onClick={()=>setSettings(true)}><Settings2/> Datos y categorías</Button>
           </div>
-
-          <div style={{...cardS,padding:18}}>
-            <div className="workspace-actions" style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
-              <div style={{...lb,color:G,margin:0}}>Categorías</div>
-              <div className="workspace-actions" style={{display:"flex",gap:8,alignItems:"center"}}>
-                <input value={newCategoria} onChange={(e) => setNewCategoria(e.target.value)} placeholder="Nueva categoría" style={{...si,width:170}}/>
-                <Btn v="ol" sm onClick={addCategoria}>+ Categoría</Btn>
+          <section className="qt-stats" aria-label="Resumen económico">
+            <div><span><Layers3/>Subtotal</span><b>{services.formatMoney(sums.subtotalPartidas)}</b></div>
+            <div><span><Percent/>Recargos</span><b>{services.formatMoney(sums.baseImponible-sums.subtotalPartidas)}</b></div>
+            <div><span><ReceiptText/>IGV · {igvPct}%</span><b>{services.formatMoney(sums.igvMonto)}</b></div>
+            <div><span><Wallet/>Total cliente</span><b>{services.formatMoney(sums.total)}</b></div>
+          </section>
+          <Drawer open={settings} onOpenChange={setSettings}>
+            <DrawerContent className="qt-sheet">
+              <DrawerHeader><DrawerTitle>Datos y categorías</DrawerTitle><DrawerDescription>Información que identifica esta cotización.</DrawerDescription></DrawerHeader>
+              <div>
+                <Fld label="Cliente"><Inp value={cl} onChange={scl} placeholder="Nombre del cliente"/></Fld>
+                <Fld label="Proyecto"><Inp value={pr} onChange={spr} placeholder="Nombre del proyecto"/></Fld>
+                <Fld label="Código"><Inp value={cod} onChange={scod} placeholder="COT-001"/></Fld>
+                <Fld label="Ubicación"><Inp value={ub} onChange={sub} placeholder="Ciudad / distrito"/></Fld>
+                <Fld label="Fecha"><Inp type="date" value={fe} onChange={sfe}/></Fld>
               </div>
-            </div>
-            <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
-              {categoriasSafe.map((cat) => (
-                <span key={cat} style={{padding:"4px 8px",borderRadius:999,background:"#F8F6F1",border:"1px solid #E5DDD0",fontSize:9,fontWeight:700,color:"#666"}}>
-                  {cat}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <div style={{...cardS,padding:18}}>
-            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8,flexWrap:"wrap",gap:8}}>
-              <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
-                <div style={{...lb,color:G,margin:0}}>Partidas</div>
-                <span style={{fontSize:9,color:UI.textMuted}}>
-                  Precio ofertado directo o costos desglosados con utilidad y riesgo
-                </span>
-                <span style={{fontSize:9,color:pendingOcrCount ? "#A15C10" : UI.textMuted,fontWeight:700}}>
-                  OCR pendientes: {pendingOcrCount}
-                </span>
-                {flaggedPartidaCount > 0 && (
-                  <span style={{fontSize:9,color:"#A63B2A",fontWeight:700}}>
-                    Revisar cant/costo: {flaggedPartidaCount}
-                  </span>
-                )}
+              <form className="qt-actions" onSubmit={e=>{e.preventDefault();addCategoria()}}>
+                <Input style={{flex:1}} aria-label="Nueva categoría" placeholder="Nueva categoría" value={newCategoria} onChange={e=>setNewCategoria(e.target.value)}/>
+                <Button variant="outline" type="submit"><Plus/>Categoría</Button>
+              </form>
+              <div className="qt-actions">{categoriasSafe.map(c=><Pill key={c}>{c}</Pill>)}</div>
+              <Button onClick={()=>setSettings(false)}>Listo</Button>
+            </DrawerContent>
+          </Drawer>
+          <Drawer open={!!selectedItem} onOpenChange={open=>{if(!open)setEditing(null)}}>
+            {selectedItem && <DrawerContent className="qt-sheet">
+              <DrawerHeader><DrawerTitle>Editar partida</DrawerTitle><DrawerDescription>Los importes se actualizan al editar.</DrawerDescription></DrawerHeader>
+              <QuotationItem key={selectedItem.id} item={selectedItem} categories={categoriasSafe} money={services.formatMoney}
+                update={patch=>setPartidas(prev=>prev.map(p=>p.id===selectedItem.id ? {...p,...patch} : p))}
+                remove={()=>{delPartida(selectedItem.id);setEditing(null)}} review={()=>markOcrRowsReviewed([selectedItem.id])}/>
+              <div className="qt-done"><Button variant="outline" disabled={editingIndex===0} aria-label="Partida anterior" onClick={()=>setEditing(editOrder[editingIndex-1])}><ChevronLeft/></Button>
+                <span>{editingIndex+1} de {editOrder.length}</span>
+                <Button variant="outline" disabled={editingIndex===editOrder.length-1} aria-label="Siguiente partida" onClick={()=>setEditing(editOrder[editingIndex+1])}><ChevronRight/></Button>
+                <Button onClick={()=>setEditing(null)}><Check/>Listo</Button>
               </div>
-              <div className="workspace-actions" style={{display:"flex",gap:8,alignItems:"center"}}>
-                <Btn
-                  v="ol"
-                  sm
-                  aria-pressed={showPendingOcrOnly}
-                  disabled={!pendingOcrCount && !showPendingOcrOnly}
-                  onClick={() => setShowPendingOcrOnly((value) => !value)}
-                >
-                  {showPendingOcrOnly ? "Ver todas" : `Pendientes OCR (${pendingOcrCount})`}
-                </Btn>
-                {pendingOcrCount > 0 && (
-                  <Btn sm onClick={() => markOcrRowsReviewed()}>
-                    Marcar revisadas
-                  </Btn>
-                )}
-                {services.extractDocument && <Btn v="dk" sm onClick={() => setSpecializedImportOpen(true)}>Importar cotización</Btn>}
-                <Btn v="ol" sm onClick={addPartida}>+ Partida</Btn>
-              </div>
-            </div>
-            <div style={{overflowX:"auto"}}>
-              <div className="workspace-table" tabIndex={0} role="region" aria-label="Tabla de datos"><table style={{width:"100%",borderCollapse:"collapse"}}>
-                <thead>
-                  <tr style={{background:"#F8F6F1"}}>
-                    {["Categoría","Cod. partida","Descripción","UND","Cant","Mano de obra","Materiales","Utilidad %","Riesgo %","Precio cliente",""].map((h) => (
-                      <th key={h} style={{padding:"6px 7px",fontSize:9,color:"#888",textAlign:h==="Descripción"?"left":"right",borderBottom:"1px solid #E5DDD0",whiteSpace:"nowrap"}}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {!visiblePartidas.length && (
-                    <tr><td colSpan={11} style={{padding:"20px 0",textAlign:"center",fontSize:10,color:"#AAA"}}>{showPendingOcrOnly ? "No hay partidas OCR pendientes." : "No hay partidas. Usa \"+ Partida\" para comenzar."}</td></tr>
-                  )}
-                  {visiblePartidas.map((item, index) => {
-                    const calc = calcPartida(item);
-                    const isPendingOcr = !!item.importSource && item.reviewStatus === "pending";
-                    const needsReview = (Number(item.cant) || 0) <= 0 || calculateQuotationPart(item).precioUnitario <= 0;
-                    const rowBackground = isPendingOcr ? "#FFF7ED" : needsReview ? "#FEF2F2" : index%2 ? "#fff" : "#FAFAF7";
-                    return (
-                      <tr key={item.id} style={{background:rowBackground,borderBottom:"1px solid #F0EBE0"}}>
-                        <td style={{padding:"6px 7px"}}>
-                          <select value={item.categoria} onChange={(e) => upPartString(item.id, "categoria", e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,minWidth:130}}>
-                            {categoriasSafe.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
-                          </select>
-                        </td>
-                        <td style={{padding:"6px 7px"}}><input value={item.codPartida} onChange={(e) => upPartString(item.id, "codPartida", e.target.value)} placeholder="1.01" style={{...si,padding:"5px 6px",fontSize:10,textAlign:"right",width:88}}/></td>
-                        <td style={{padding:"6px 7px"}}>
-                          <div style={{display:"grid",gap:3,minWidth:170}}>
-                            <input value={item.descripcion} onChange={(e) => upPartString(item.id, "descripcion", e.target.value)} placeholder="Descripción de partida" style={{...si,padding:"5px 6px",fontSize:10,minWidth:170}}/>
-                            {item.documentImport && <details style={{fontSize:10,color:UI.textMuted}}>
-                              <summary>Origen: {item.documentImport.fileName}, página {item.documentImport.page}</summary>
-                              <p style={{whiteSpace:"pre-wrap"}}>{item.documentImport.evidence}</p>
-                            </details>}
-                            {item.importSource && (
-                              <span style={{fontSize:8,fontWeight:800,color:isPendingOcr?"#A15C10":"#3E8B5D",textTransform:"uppercase",letterSpacing:"0.3px"}}>
-                                {isPendingOcr ? "Pendiente de revisión" : "Importación revisada"} · {item.importSource === "pdf-local" ? "Curv OCR" : item.importSource === "document-ai" ? "lector de obra en español" : item.importSource === "pdf-embedded" ? "texto PDF" : "OCR imagen"}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td style={{padding:"6px 7px"}}><select value={item.und} onChange={(e) => upPartString(item.id, "und", e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,width:72}}>{COT_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}</select></td>
-                        <td style={{padding:"6px 7px"}}><input type="number" value={item.cant} onChange={(e) => upPartNumber(item.id, "cant", e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,textAlign:"right",width:78}}/></td>
-                        <td style={{padding:"6px 7px"}}><input type="number" value={item.manoObra} disabled={item.precioUnitarioFijo !== undefined} title={item.precioUnitarioFijo !== undefined ? "Usa precio ofertado" : undefined} onChange={(e) => upPartNumber(item.id, "manoObra", e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,textAlign:"right",width:94}}/></td>
-                        <td style={{padding:"6px 7px"}}><input type="number" value={item.materiales} disabled={item.precioUnitarioFijo !== undefined} onChange={(e) => upPartNumber(item.id, "materiales", e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,textAlign:"right",width:94}}/></td>
-                        <td style={{padding:"6px 7px"}}><input type="number" value={item.utilidadPct} disabled={item.precioUnitarioFijo !== undefined} onChange={(e) => upPartNumber(item.id, "utilidadPct", e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,textAlign:"right",width:74}}/></td>
-                        <td style={{padding:"6px 7px"}}><input type="number" value={item.riesgoPct} disabled={item.precioUnitarioFijo !== undefined} onChange={(e) => upPartNumber(item.id, "riesgoPct", e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,textAlign:"right",width:74}}/></td>
-                        <td style={{padding:"6px 7px",fontSize:10,fontWeight:700,color:G,textAlign:"right",whiteSpace:"nowrap"}}>
-                          {item.precioUnitarioFijo !== undefined ? <div>
-                            <input aria-label={`Precio ofertado de ${item.descripcion}`} type="number" min="0" step="any" value={item.precioUnitarioFijo} onChange={e=>setPartidas(prev=>prev.map(p=>p.id===item.id?{...p,precioUnitarioFijo:Number(e.target.value)||0}:p))} style={{...si,width:110,padding:"5px 6px"}}/>
-                            <div style={{fontSize:10,color:UI.textMuted}}>Precio ofertado</div>
-                            <button type="button" onClick={()=>setPartidas(prev=>prev.map(p=>p.id===item.id?{...p,precioUnitarioFijo:undefined,reviewStatus:"pending"}:p))} style={{fontSize:10,textDecoration:"underline",border:0,background:"none",color:UI.textMuted}}>Usar costos desglosados</button>
-                          </div> : services.formatMoney(calc.precioUnitario)}
-                        </td>
-                        <td style={{padding:"6px 7px",textAlign:"center"}}>
-                          <div style={{display:"flex",gap:5,alignItems:"center",justifyContent:"center"}}>
-                            {isPendingOcr && (
-                              <button
-                                type="button"
-                                onClick={() => markOcrRowsReviewed([item.id])}
-                                style={{border:"1px solid #C9A96E",background:"#fff",color:"#7A4B10",borderRadius:5,padding:"3px 6px",fontSize:8,fontWeight:800,cursor:"pointer"}}
-                              >
-                                OK
-                              </button>
-                            )}
-                            <button type="button" onClick={() => delPartida(item.id)} style={{background:"none",border:"none",color:"#CCC",fontSize:13,cursor:"pointer",padding:0}}>×</button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-                <tfoot>
-                  <tr style={{background:"#F8F6F1",borderTop:"2px solid #E5DDD0"}}>
-                    <td colSpan={9} style={{padding:"6px 8px",fontSize:10,fontWeight:700}}>Subtotal partidas</td>
-                    <td style={{padding:"6px 8px",fontSize:10,fontWeight:800,color:G,textAlign:"right"}}>{services.formatMoney(sums.subtotalPartidas)}</td>
-                    <td/>
-                  </tr>
-                </tfoot>
-              </table></div>
-            </div>
-          </div>
-
-          <div style={{textAlign:"right",marginTop:14}}>
-            <Btn onClick={() => setStep(2)}>Siguiente →</Btn>
+            </DrawerContent>}
+          </Drawer>
+          {flaggedPartidaCount>unpricedCount && <p className="qt-notice">Revisa la cantidad o el costo de {flaggedPartidaCount-unpricedCount} partida(s).</p>}
+          {lastImport && canUndo && <div className="quote-drop" role="status">
+              <span>{lastImport.count} partidas importadas · Total {services.formatMoney(sums.total)} · {unpricedCount ? unpricedCount+" por cotizar" : condPago || "Sin condiciones de pago"}</span>
+              <Button size="sm" variant="outline" onClick={lastImport.undo}>Deshacer importación</Button>
+            </div>}
+            {hasJoint && <div className="quote-drop">
+              <span className="qt-charges"><b>{jointEnabled?"Total con recargos del PDF":"Solo partidas del PDF"}</b>
+                <small>{jointEnabled ? jointLines.map(([label,value])=>label+" "+value).join(" · ") : "Se excluyen los costos de obra y la supervisión."}</small></span>
+              <Button variant="outline" type="button" aria-pressed={jointEnabled} aria-label={jointEnabled ? "Usar solo las partidas sin recargos del PDF" : "Restaurar recargos del total final"} onClick={()=>setPartidas(prev=>prev.map(item=>{
+                if (!item.documentImport?.responsable) return item;
+                return {...item,documentImport:{...item.documentImport,excludeCharges:jointEnabled}};
+              }))}>{jointEnabled ? "Excluir recargos" : "Incluir recargos"}</Button>
+            </div>}
+          <QuotationTable rows={partidas} money={services.formatMoney} edit={(id,order)=>{setEditOrder(order);setEditing(id);}} add={addPartida}
+            importPdf={services.extractDocument ? ()=>pdfPicker.current?.click() : undefined}
+            review={()=>setImportRequest({file:null})} categories={categoriasSafe} pending={showPendingOcrOnly}
+            setPending={setShowPendingOcrOnly} mark={markOcrRowsReviewed} clearFilter={()=>setShowPendingOcrOnly(false)} resetKey={resetKey}/>
+          <div className="qt-footer">
+            <span>{partidas.length} {partidas.length===1?"partida":"partidas"}{unpricedCount>0 && " · "+unpricedCount+" por cotizar"}</span>
+            <strong>{services.formatMoney(sums.total)}</strong>
+            <Button onClick={()=>setStep(2)}>Documento final <ArrowRight/></Button>
           </div>
         </div>
       )}
@@ -259,19 +181,19 @@ export function QuotationView({toolId, onPrint, state, services}: {toolId: strin
       {step === 2 && (
         <div>
           <div style={{...cardS,padding:18}}>
-            <div style={{...lb,color:G,marginBottom:8}}>Datos finales de pago y recargos</div>
+            <h2 className="qt-pay-title">Pago y recargos</h2>
             <div data-tool-grid style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:14}}>
               <Fld label="Banco"><Inp value={banco} onChange={sBanco} placeholder="Banco"/></Fld>
               <Fld label="N.° cuenta"><Inp value={nCuenta} onChange={sNCuenta} placeholder="N.° de cuenta"/></Fld>
               <Fld label="CCI"><Inp value={cci} onChange={sCci} placeholder="CCI"/></Fld>
             </div>
             <div data-tool-grid style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:14}}>
-              <Fld label="Gastos generales %"><input type="number" value={ggPct} onChange={(e) => sGgPct(Number(e.target.value) || 0)} style={si}/></Fld>
-              <Fld label="Supervisión %"><input type="number" value={supPct} onChange={(e) => sSupPct(Number(e.target.value) || 0)} style={si}/></Fld>
-              <Fld label="IGV %"><input type="number" value={igvPct} onChange={(e) => sIgvPct(Number(e.target.value) || 0)} style={si}/></Fld>
+              <Fld label="Gastos generales %"><Input type="number" value={ggPct} onChange={(e) => sGgPct(Number(e.target.value) || 0)}/></Fld>
+              <Fld label="Supervisión %"><Input type="number" value={supPct} onChange={(e) => sSupPct(Number(e.target.value) || 0)}/></Fld>
+              <Fld label="IGV %"><Input type="number" value={igvPct} onChange={(e) => sIgvPct(Number(e.target.value) || 0)}/></Fld>
             </div>
             <div data-tool-grid style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
-              <Fld label="Condiciones de pago"><Inp value={condPago} onChange={sCondPago} placeholder="Condición acordada"/></Fld>
+              <Fld label="Condiciones de pago"><Inp value={condPago} onChange={sCondPago} placeholder="Sin condiciones de pago"/></Fld>
               <Fld label="Observaciones"><Inp value={obs} onChange={sObs} placeholder="Notas adicionales"/></Fld>
             </div>
             <div data-tool-grid style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8,marginTop:4}}>
@@ -279,19 +201,21 @@ export function QuotationView({toolId, onPrint, state, services}: {toolId: strin
                 ["Subtotal partidas", services.formatMoney(sums.subtotalPartidas)],
                 [`Gastos generales (${Number(ggPct)||0}%)`, services.formatMoney(sums.ggMonto)],
                 [`Supervisión (${Number(supPct)||0}%)`, services.formatMoney(sums.supMonto)],
+                ...(sums.obraMonto ? [["Gastos de obra del proveedor", services.formatMoney(sums.obraMonto)]] : []),
+                ...(sums.utilidadMonto ? [["Utilidad del proveedor", services.formatMoney(sums.utilidadMonto)]] : []),
+                ...jointLines,
                 ["Base imponible", services.formatMoney(sums.baseImponible)],
                 [`IGV (${Number(igvPct)||0}%)`, services.formatMoney(sums.igvMonto)],
                 ["Total final", services.formatMoney(sums.total)],
               ].map(([k,v]) => (
-                <div key={k} style={{border:"1px solid #E5DDD0",borderRadius:6,padding:"8px 10px",background:"#FBF9F4"}}>
-                  <div style={{fontSize:9,color:"#888",marginBottom:4}}>{k}</div>
-                  <div style={{fontSize:12,fontWeight:800,color:k==="Total final"?G:DK}}>{v}</div>
+                <div key={k} className="qt-pay-total">
+                  <span>{k}</span><strong>{v}</strong>
                 </div>
               ))}
             </div>
           </div>
 
-          <div data-doc-id={toolId} style={{...cardS,padding:26}}>
+          <div className="qt-document" data-doc-id={toolId} style={{...cardS,padding:26}}>
             <DocHeader title="Cotización de Obra" cl={cl} pr={pr} fe={fe}/>
             <div data-tool-grid style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr",gap:12,marginBottom:14}}>
               {[
@@ -333,9 +257,9 @@ export function QuotationView({toolId, onPrint, state, services}: {toolId: strin
                           <td style={{padding:"6px 8px",fontSize:10}}>{item.descripcion || "—"}</td>
                           <td style={{padding:"6px 8px",fontSize:10}}>{item.und || "—"}</td>
                           <td style={{padding:"6px 8px",fontSize:10,textAlign:"right"}}>{Number(item.cant||0).toLocaleString("es-PE")}</td>
-                          <td style={{padding:"6px 8px",fontSize:10,textAlign:"right"}}>{services.formatMoney(calc.precioUnitario)}</td>
-                          <td style={{padding:"6px 8px",fontSize:10,textAlign:"right"}}>{services.formatMoney(calc.parcial)}</td>
-                          <td style={{padding:"6px 8px",fontSize:10,textAlign:"right",fontWeight:700,color:G}}>{services.formatMoney(calc.subTotal)}</td>
+                          <td style={{padding:"6px 8px",fontSize:10,textAlign:"right"}}>{item.documentImport?.unpriced && !calc.precioUnitario ? "Por cotizar" : services.formatMoney(calc.precioUnitario)}</td>
+                          <td style={{padding:"6px 8px",fontSize:10,textAlign:"right"}}>{item.documentImport?.unpriced && !calc.precioUnitario ? "—" : services.formatMoney(calc.parcial)}</td>
+                          <td style={{padding:"6px 8px",fontSize:10,textAlign:"right",fontWeight:700,color:G}}>{item.documentImport?.unpriced && !calc.precioUnitario ? "—" : services.formatMoney(calc.subTotal)}</td>
                         </tr>
                       );
                     })}
@@ -367,10 +291,14 @@ export function QuotationView({toolId, onPrint, state, services}: {toolId: strin
               </div>
               <div style={{border:"1px solid #E5DDD0",borderRadius:6,padding:"10px 12px"}}>
                 <div style={{...lb,color:G,marginBottom:8}}>Resumen económico final</div>
+                {unpricedCount>0 && <p>{unpricedCount} partidas por cotizar, excluidas del total.</p>}
                 {[
                   [`Gastos generales (${Number(ggPct)||0}%)`, services.formatMoney(sums.ggMonto)],
                   [`Supervisión (${Number(supPct)||0}%)`, services.formatMoney(sums.supMonto)],
-                  ["Base imponible", services.formatMoney(sums.baseImponible)],
+                  ...(sums.obraMonto ? [["Gastos de obra del proveedor", services.formatMoney(sums.obraMonto)]] : []),
+                ...(sums.utilidadMonto ? [["Utilidad del proveedor", services.formatMoney(sums.utilidadMonto)]] : []),
+                ...jointLines,
+                ["Base imponible", services.formatMoney(sums.baseImponible)],
                   [`IGV (${Number(igvPct)||0}%)`, services.formatMoney(sums.igvMonto)],
                   ["Total final", services.formatMoney(sums.total)],
                 ].map(([k,v]) => (
@@ -390,19 +318,29 @@ export function QuotationView({toolId, onPrint, state, services}: {toolId: strin
           </div>
         </div>
       )}
-      {specializedImportOpen && services.extractDocument && <ConstructionQuoteImport
+      {importRequest && services.extractDocument && <ConstructionQuoteImport initialFile={importRequest.file}
         extract={services.extractDocument} currency={services.getCurrency?.() || "PEN"}
-        rates={{ggPct, supPct, igvPct}} existing={partidas}
+        rates={{ggPct, supPct, igvPct}} existing={existingParts} currentPaymentTerms={condPago}
         startId={Math.max(nextId, ...partidas.map(p=>p.id+1))}
-        onClose={()=>setSpecializedImportOpen(false)}
-        onImport={(imported, rates)=>{
-          assertQuotationImportSize([...partidas,...imported]);
-          setPartidas(prev=>[...prev,...imported]);
+        onClose={()=>setImportRequest(null)}
+        onImport={(imported, rates, paymentTerms)=>{
+          const parts = [...existingParts,...imported];
+          assertQuotationImportSize(parts);
+          const categories = [...new Set([...categorias,...imported.map(p=>p.categoria)])];
+          setLastImport({count:imported.length, parts, categories, terms:paymentTerms || condPago, rates:[rates.ggPct,rates.supPct,rates.igvPct],
+            undo:()=>{
+              setPartidas(partidas); setCategorias(categorias); setNextId(nextId);
+              sGgPct(ggPct); sSupPct(supPct); sIgvPct(igvPct); sCondPago(condPago);
+              setLastImport(null);
+            }});
+          setResetKey(n=>n+1); setShowPendingOcrOnly(false);
+          setPartidas(parts);
           setNextId(Math.max(...imported.map(p=>p.id))+1);
-          setCategorias(prev=>[...new Set([...prev,...imported.map(p=>p.categoria)])]);
+          setCategorias(categories);
+          if (paymentTerms) sCondPago(paymentTerms);
           sGgPct(rates.ggPct); sSupPct(rates.supPct); sIgvPct(rates.igvPct);
           services.trackEvent({name:"cot.document_imported",payload:{rowCount:imported.length}});
-          setSpecializedImportOpen(false);
+          setImportRequest(null);
         }}
       />}
     </div>

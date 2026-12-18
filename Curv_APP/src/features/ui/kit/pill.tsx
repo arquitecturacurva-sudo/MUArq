@@ -6,7 +6,7 @@ export type PillTone = "neutral" | "brand" | "success" | "warning" | "danger" | 
 
 const TONE_VAR: Record<PillTone, string> = {
   neutral: "var(--ui-text-muted)",
-  brand: "var(--ui-warning)",
+  brand: "var(--ui-accent-text)",
   success: "var(--ui-success)",
   warning: "var(--ui-warning)",
   danger: "var(--ui-danger)",

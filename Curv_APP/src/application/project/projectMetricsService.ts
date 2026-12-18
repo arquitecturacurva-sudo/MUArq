@@ -1,4 +1,4 @@
-import { calculateQuotationPart } from "../../domain/quotation/quotationRules";
+import { calculateQuotationTotals } from "../../domain/quotation/quotationRules";
 import { createFeesService } from "../fees/feesService";
 // Phase 2 extraction. Legacy behavior retained; do not import the runtime facade.
 import { isString } from "../../domain/project/values";
@@ -70,13 +70,7 @@ const calcConstruccionMetrics = (projectId: string) => {
   const supPct = Number(readScopedValue<number | string>(projectId, "cot.supPct", 0)) || 0;
   const igvPct = Number(readScopedValue<number | string>(projectId, "cot.igvPct", 18)) || 0;
   const partidas = readScopedValue<CotPartida[]>(projectId, "cot.partidas", [], Array.isArray).filter((item) => isPlainObject(item));
-  const subtotalPartidas = partidas.reduce((acc, item) => {
-    return acc + calculateQuotationPart(item as CotPartida).subTotal;
-  }, 0);
-  const ggMonto = subtotalPartidas * (ggPct / 100);
-  const supMonto = subtotalPartidas * (supPct / 100);
-  const baseImponible = subtotalPartidas + ggMonto + supMonto;
-  const cotizado = baseImponible + baseImponible * (igvPct / 100);
+  const {total:cotizado} = calculateQuotationTotals(partidas,ggPct,supPct,igvPct);
 
   const obraSummary = computeObraPlanSummary(projectId);
   return {

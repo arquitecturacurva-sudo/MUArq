@@ -107,11 +107,7 @@ export default function WorkspaceSidebar({
   // Global, not project-scoped: the rail is a workspace preference, so switching
   // projects must not silently re-open a sidebar the user collapsed.
   const [collapsedPref, setCollapsed] = usePersistentState("app.sidebarCollapsed", false, isBoolean);
-  /*
-   * The rail is a desktop affordance. Below 860px the shell stacks the sidebar above the
-   * tool pane, where a 56px strip of icons is strictly worse than the full list — so the
-   * preference is ignored there rather than overridden, and comes back on resize.
-   */
+  const [menuOpen, setMenuOpen] = useState(false);
   const isNarrow = useIsNarrowViewport();
   const collapsed = collapsedPref && !isNarrow;
   const [eventTick, setEventTick] = useState(0);
@@ -239,9 +235,15 @@ export default function WorkspaceSidebar({
               </span>
             </Pill>
           )}
+          {isNarrow && <Button size="sm" variant="outline" className="ml-auto"
+            aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}>
+            {menuOpen ? "Cerrar menú" : "Herramientas y proyecto"}
+            <ChevronDown className={menuOpen ? "rotate-180" : ""}/>
+          </Button>}
           {!isNarrow && <div className={collapsed ? "" : "ml-auto"}>{collapseButton}</div>}
         </div>
 
+        {(!isNarrow || menuOpen) && <>
         {collapsed ? (
           // Collapsed rail: the tool list is the only thing worth keeping reachable, so
           // switching tools never requires expanding first.
@@ -322,7 +324,8 @@ export default function WorkspaceSidebar({
                   return (
                     <div
                       key={t.id}
-                      className="flex items-center border-0 border-l-[3px] border-solid transition-colors"
+                      data-active={isActive}
+                      className="studio-tool-link flex items-center border-0 border-l-[3px] border-solid transition-colors"
                       style={{
                         background: isActive ? UI.accentSoft : "transparent",
                         borderLeftColor: isActive ? G : "transparent",
@@ -338,15 +341,15 @@ export default function WorkspaceSidebar({
                           title={t.checked ? "Quitar de propuesta" : "Incluir en propuesta"}
                         />
                       </span>
-                      <button
+                      <Button variant="ghost"
                         data-tour-id={t.id === "calc" ? "tool-calc" : undefined}
                         type="button"
-                        onClick={() => setActive(t.id)}
+                        onClick={() => {setActive(t.id); setMenuOpen(false);}}
                         className={`kit-focus flex flex-1 cursor-pointer items-center gap-2 border-0 bg-transparent py-2.5 pl-1 pr-4 text-left text-sm ${isActive ? "font-semibold text-foreground" : "font-normal text-muted-foreground"}`}
                       >
                         <Icon c={isActive ? G : "var(--ui-text-subtle)"} s={16} />
                         <span className="leading-snug">{t.label}</span>
-                      </button>
+                      </Button>
                     </div>
                   );
                 })}
@@ -478,6 +481,7 @@ export default function WorkspaceSidebar({
             </>
           )}
         </div>
+        </>}
       </aside>
     </TooltipProvider>
   );

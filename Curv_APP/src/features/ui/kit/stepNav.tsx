@@ -19,7 +19,7 @@ export function StepNav({steps, current, onSelect, allowAhead = false}: StepNavP
   return (
     <nav
       aria-label="Pasos"
-      className="mb-4 flex flex-wrap items-center gap-1 border-0 border-b border-solid border-border-soft pb-3"
+      className="studio-steps mb-4 flex flex-wrap items-center gap-1 border-0 border-b border-solid border-border-soft pb-3"
     >
       {steps.map((label, index) => {
         const step = index + 1;

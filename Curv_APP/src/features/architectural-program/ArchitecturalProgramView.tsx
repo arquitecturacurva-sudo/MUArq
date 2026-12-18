@@ -1,3 +1,4 @@
+import { Button } from "../ui/kit";
 import { fDate } from "../../domain/project/calendar";
 import { ZONAS_B, TIPO_PROY, ESTADO_ACT, RELACION_B, PRIORIDAD_B } from "../../domain/project/toolDefaults";
 import { newProgramRow, calculateProgram, summarizeProgramZones, cycleProgramRelationship, type ProgramPrintMode } from "../../domain/architectural-program/programRules";
@@ -105,7 +106,7 @@ export function ArchitecturalProgramView({toolId, onPrint, state}: {toolId: stri
             </div>
 
             <div style={{overflowX:"auto"}}>
-              <div className="workspace-table" tabIndex={0} role="region" aria-label="Tabla de datos"><table style={{width:"100%",borderCollapse:"collapse",minWidth:860}}>
+              <div className="workspace-table studio-grid studio-program" tabIndex={0} role="region" aria-label="Tabla de datos"><table style={{width:"100%",borderCollapse:"collapse",minWidth:860}}>
                 <thead>
                   <tr style={{background:"#F8F6F1"}}>
                     {["Zona","Espacio","Cant.","m² unit.","m² total","Usuarios","Relación","Prioridad","Obs.",""].map(h=>(
@@ -117,7 +118,7 @@ export function ArchitecturalProgramView({toolId, onPrint, state}: {toolId: stri
                 <tbody>
                   {rowsC.map((r,i)=>(
                     <tr key={r.id} style={{background:i%2?"#fff":"#FAFAF7",borderBottom:"1px solid #F0EBE0"}}>
-                      <td style={{padding:"4px 5px",width:90}}>
+                      <td data-field="Zona" style={{padding:"4px 5px",width:90}}>
                         <select value={r.zona} onChange={e=>updRow(r.id,"zona",e.target.value)}
                           style={{...si,padding:"4px 5px",fontSize:10,
                             background:ZONA_COLOR[r.zona]+"22",
@@ -126,39 +127,39 @@ export function ArchitecturalProgramView({toolId, onPrint, state}: {toolId: stri
                           {ZONAS_B.map(z=><option key={z}>{z}</option>)}
                         </select>
                       </td>
-                      <td style={{padding:"4px 5px",minWidth:130}}>
+                      <td data-field="Espacio" style={{padding:"4px 5px",minWidth:130}}>
                         <input value={r.espacio} onChange={e=>updRow(r.id,"espacio",e.target.value)}
                           placeholder="Nombre del espacio"
                           style={{...si,fontSize:10,padding:"4px 6px"}}/>
                       </td>
-                      <td style={{padding:"4px 5px",width:52}}>
+                      <td data-field="Cantidad" style={{padding:"4px 5px",width:52}}>
                         <input type="number" min="1" value={r.cantidad}
                           onChange={e=>updRow(r.id,"cantidad",e.target.value)}
                           style={{...si,fontSize:10,padding:"4px 6px",textAlign:"center"}}/>
                       </td>
-                      <td style={{padding:"4px 5px",width:68}}>
+                      <td data-field="m² unit." style={{padding:"4px 5px",width:68}}>
                         <input type="number" min="0" value={r.areaUnit}
                           onChange={e=>updRow(r.id,"areaUnit",e.target.value)}
                           placeholder="0"
                           style={{...si,fontSize:10,padding:"4px 6px",textAlign:"right"}}/>
                       </td>
-                      <td style={{padding:"4px 8px",width:64,fontWeight:700,fontSize:10,
+                      <td data-field="m² total" style={{padding:"4px 8px",width:64,fontWeight:700,fontSize:10,
                         textAlign:"right",color:r.areaTotal>0?DK:"#CCC"}}>
                         {r.areaTotal>0?r.areaTotal.toFixed(1):"—"}
                       </td>
-                      <td style={{padding:"4px 5px",width:60}}>
+                      <td data-field="Usuarios" style={{padding:"4px 5px",width:60}}>
                         <input type="number" min="0" value={r.usuarios}
                           onChange={e=>updRow(r.id,"usuarios",e.target.value)}
                           placeholder="0"
                           style={{...si,fontSize:10,padding:"4px 6px",textAlign:"center"}}/>
                       </td>
-                      <td style={{padding:"4px 5px",width:100}}>
+                      <td data-field="Relación" style={{padding:"4px 5px",width:100}}>
                         <select value={r.relacion} onChange={e=>updRow(r.id,"relacion",e.target.value)}
                           style={{...si,padding:"4px 5px",fontSize:9}}>
                           {RELACION_B.map(v=><option key={v}>{v}</option>)}
                         </select>
                       </td>
-                      <td style={{padding:"4px 5px",width:76}}>
+                      <td data-field="Prioridad" style={{padding:"4px 5px",width:76}}>
                         <select value={r.prioridad} onChange={e=>updRow(r.id,"prioridad",e.target.value)}
                           style={{...si,padding:"4px 5px",fontSize:9,
                             background:PRIORIDAD_COLOR[r.prioridad]?.bg,
@@ -167,14 +168,13 @@ export function ArchitecturalProgramView({toolId, onPrint, state}: {toolId: stri
                           {PRIORIDAD_B.map(v=><option key={v}>{v}</option>)}
                         </select>
                       </td>
-                      <td style={{padding:"4px 5px"}}>
+                      <td data-field="Notas" style={{padding:"4px 5px"}}>
                         <input value={r.obs} onChange={e=>updRow(r.id,"obs",e.target.value)}
                           placeholder="Nota..."
                           style={{...si,fontSize:9,padding:"4px 6px"}}/>
                       </td>
-                      <td style={{padding:"4px 4px",width:20,textAlign:"center"}}>
-                        <button onClick={()=>delRow(r.id)}
-                          style={{background:"none",border:"none",color:"#DDD",cursor:"pointer",fontSize:13,lineHeight:1,padding:0}}>×</button>
+                      <td data-field="" style={{padding:"4px 4px",width:20,textAlign:"center"}}>
+                        <Button type="button" variant="ghost" size="icon-sm" className="studio-remove" aria-label={"Eliminar espacio "+r.espacio} onClick={()=>delRow(r.id)}>×</Button>
                       </td>
                     </tr>
                   ))}
@@ -208,13 +208,11 @@ export function ArchitecturalProgramView({toolId, onPrint, state}: {toolId: stri
             {/* Matriz de relaciones — solo Alta */}
             {altaSpaces.length>1&&(
               <div style={{marginTop:12}}>
-                <button onClick={()=>setMatrixOpen(o=>!o)}
-                  style={{display:"flex",alignItems:"center",gap:6,background:"none",
-                    border:"none",cursor:"pointer",padding:"6px 0",color:G,fontSize:10,fontWeight:700}}>
+                <Button variant="outline" aria-expanded={matrixOpen} onClick={()=>setMatrixOpen(o=>!o)} className="h-auto whitespace-normal py-2">
                   <span style={{transform:matrixOpen?"rotate(90deg)":"rotate(0deg)",
                     transition:"transform 0.15s",display:"inline-block"}}>▶</span>
                   Matriz de relaciones — espacios Prioridad Alta ({altaSpaces.length})
-                </button>
+                </Button>
                 {matrixOpen&&(
                   <div style={{overflowX:"auto",marginTop:6}}>
                     <div className="workspace-table" tabIndex={0} role="region" aria-label="Tabla de datos"><table style={{borderCollapse:"collapse"}}>

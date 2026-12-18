@@ -1,3 +1,4 @@
+import { Button, Checkbox } from "../ui/kit";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import type { StageScheduleState } from "../../application/stage-schedule/stageScheduleState";
 import type { ProjectCurrency } from "../../domain/project/project";
@@ -83,10 +84,10 @@ export function StageScheduleView({toolId, onPrint, state, currency, formatMoney
         <div style={{display:"flex",flexDirection:"column",gap:8,marginBottom:20}}>
           {etapas.map(e=>(
             <div key={e.id} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 12px",border:"1px solid #E5DDD0",borderRadius:6,background:e.activa?"#fff":"#F8F8F8",opacity:e.activa?1:0.5}}>
-              <button onClick={()=>togEtapa(e.id)} style={{width:16,height:16,borderRadius:3,border:"1px solid "+(e.activa?e.color:"#CCC"),background:e.activa?e.color:"#fff",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:8,color:"#fff",fontWeight:700,flexShrink:0}}>{e.activa?"✓":""}</button>
+              <Checkbox checked={e.activa} onCheckedChange={()=>togEtapa(e.id)} aria-label={"Incluir "+e.label}/>
               <div style={{width:10,height:10,borderRadius:"50%",background:e.color,flexShrink:0}}></div>
               <span style={{fontSize:12,fontWeight:600,flex:1}}>{e.label}</span>
-              <span style={{fontSize:10,color:"#AAA",marginRight:4}}>Semanas</span>
+              <span style={{fontSize:12,color:"var(--ui-text-muted)",marginRight:4}}>Semanas</span>
               <input type="number" min="1" max="52" value={e.semanas} onChange={ev=>setSemanas(e.id,ev.target.value)} style={{...si,width:60,textAlign:"center",padding:"5px 6px",fontSize:12,opacity:e.activa?1:0.5}} disabled={!e.activa}/>
             </div>
           ))}
@@ -101,10 +102,9 @@ export function StageScheduleView({toolId, onPrint, state, currency, formatMoney
             <p style={{...lb,color:G,marginBottom:8}}>Hitos de cobro (checklist)</p>
             <div data-tool-grid style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10}}>
               {hitos.map((h)=>(
-                <button
+                <Button variant="outline" className="studio-milestone" aria-pressed={h.checked}
                   key={h.id}
                   onClick={()=>setHitosCobro((prev)=>normalizeCronHitos(prev).map((item)=>item.id===h.id?{...item,checked:!item.checked}:item))}
-                  style={{border:"1px solid #E5DDD0",borderRadius:6,padding:"10px 12px",background:h.checked?"#F3E9D6":"#fff",cursor:"pointer",textAlign:"left"}}
                 >
                   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:4}}>
                     <span style={{fontSize:10,fontWeight:800,color:h.checked?G:"#555"}}>{h.label}</span>
@@ -112,7 +112,7 @@ export function StageScheduleView({toolId, onPrint, state, currency, formatMoney
                   </div>
                   <div style={{fontSize:13,fontWeight:800,color:G,marginBottom:2}}>{fmt(hon*h.pct/100)}</div>
                   <div style={{fontSize:9,color:"#8A93A0"}}>{h.when}</div>
-                </button>
+                </Button>
               ))}
             </div>
           </div>
