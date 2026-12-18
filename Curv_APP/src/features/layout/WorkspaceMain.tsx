@@ -72,9 +72,9 @@ export default function WorkspaceMain({
 
 
   return (
-    <div data-workspace-main>
-      <div data-tour-id="workspace" style={{maxWidth: 1000, marginInline: "auto"}}>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-solid border-border-soft bg-card p-4">
+    <div data-workspace-main data-active-tool={active}>
+      <div data-tour-id="workspace" style={{maxWidth: 1350, marginInline: "auto"}}>
+        <div className="studio-tool-title mb-5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             {(() => { const Icon = TOOL_ICONS[current?.id ?? "calc"] || IconCalc; return <Icon c={G} s={18} />; })()}
             <h1 className="m-0 text-title font-semibold">{current?.label}</h1>
@@ -86,12 +86,13 @@ export default function WorkspaceMain({
             </Pill>
             <SaveState saveState={saveState} onRetrySave={onRetrySave}
               onUseCloudCopy={onUseCloudCopy} onKeepBothCopies={onKeepBothCopies} onUseLocalCopy={onUseLocalCopy} conflictBusy={conflictBusy} />
+            <InfoBubble toolId={active} />
             <Button
               variant="ghost"
               size="icon"
               onClick={openOnboarding}
-              title="Abrir guía"
-              aria-label="Abrir guía"
+              title="Recorrido por el estudio"
+              aria-label="Recorrido por el estudio"
             >
               <HelpCircle size={16} />
             </Button>
@@ -101,13 +102,13 @@ export default function WorkspaceMain({
         {mountedTools.map((tool) => {
           const Component = tool.component;
           return (
-            <div key={`${activeProjectId}-${projectResetToken}-${tool.id}`} style={{display: active === tool.id ? "block" : "none"}}>
+            <div className="studio-tool-surface" key={`${activeProjectId}-${projectResetToken}-${tool.id}`} style={{display: active === tool.id ? "block" : "none"}}>
               <Component toolId={tool.id} onPrint={(mode) => printTool(tool.id, mode)} />
             </div>
           );
         })}
 
-        <InfoBubble toolId={active} />
+
       </div>
     </div>
   );

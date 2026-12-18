@@ -1,3 +1,4 @@
+import { DEFAULT_PAYMENT_TERMS } from "../../domain/quotation/quoteReview";
 import { usePersistentState, useSharedProjectTextField } from "../../features/runtime/storage/usePersistentState";
 import { SHARED_PROJECT_CLIENT_KEY, PROJECT_CLIENT_LEGACY_KEYS, SHARED_PROJECT_NAME_KEY, PROJECT_NAME_LEGACY_KEYS, SHARED_PROJECT_CODE_KEY, PROJECT_CODE_LEGACY_KEYS, SHARED_PROJECT_LOCATION_KEY, PROJECT_LOCATION_LEGACY_KEYS } from "../../domain/project/project";
 import { COT_CATEGORIES_BASE } from "../../domain/project/toolDefaults";
@@ -25,7 +26,7 @@ export function useQuotationState(): QuotationState {
   const [ggPct, sGgPct] = usePersistentState("cot.ggPct", 0);
   const [supPct, sSupPct] = usePersistentState("cot.supPct", 0);
   const [igvPct, sIgvPct] = usePersistentState("cot.igvPct", 18);
-  const [condPago, sCondPago] = usePersistentState("cot.condPago", "50% adelanto y 50% contra entrega");
+  const [condPago, sCondPago] = usePersistentState("cot.condPago", DEFAULT_PAYMENT_TERMS);
   const [obs, sObs] = usePersistentState("cot.obs", "");
   const [showPendingOcrOnly, setShowPendingOcrOnly] = usePersistentState("cot.showPendingOcrOnly", false, (value): value is boolean => typeof value === "boolean");
   return { step:[step,setStep], cl:[cl,scl], pr:[pr,spr], cod:[cod,scod], ub:[ub,sub], fe:[fe,sfe], categorias:[categorias,setCategorias], newCategoria:[newCategoria,setNewCategoria], nextId:[nextId,setNextId], partidas:[partidas,setPartidas], nCuenta:[nCuenta,sNCuenta], banco:[banco,sBanco], cci:[cci,sCci], ggPct:[ggPct,sGgPct], supPct:[supPct,sSupPct], igvPct:[igvPct,sIgvPct], condPago:[condPago,sCondPago], obs:[obs,sObs], showPendingOcrOnly:[showPendingOcrOnly,setShowPendingOcrOnly] };

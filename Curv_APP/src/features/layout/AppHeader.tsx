@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { ArrowLeft, LayoutDashboard, LogOut, Palette, PlayCircle, ShieldCheck, Users } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Menu, X, ArrowLeft, LayoutDashboard, LogOut, Palette, PlayCircle, ShieldCheck, Users } from "lucide-react";
 import { Button } from "../ui/kit";
 import Brand from "../ui/Brand";
 
@@ -44,11 +44,12 @@ export default function AppHeader({
   onLogout,
   children,
 }: AppHeaderProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
   const navItemClass = (section: AppSection) =>
     active === section ? "bg-accent text-foreground" : "text-muted-foreground";
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-0 border-b border-solid border-border-soft bg-card px-6 py-4">
+    <header onKeyDown={e=>{if(e.key==="Escape")setMenuOpen(false)}} className="studio-header flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-0 border-b border-solid border-border-soft bg-card px-6 py-4">
       <div className="flex min-w-0 max-w-full items-center gap-3">
         {onBack && (
           <Button
@@ -65,7 +66,12 @@ export default function AppHeader({
         <span className="min-w-0 max-w-64 truncate text-ui font-medium" title={title}>{title}</span>
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-1">
+      <Button variant="outline" className="studio-menu" size="icon" aria-expanded={menuOpen} aria-controls="studio-navigation"
+        aria-label={menuOpen?"Cerrar navegación":"Abrir navegación"} onClick={()=>setMenuOpen(open=>!open)}>
+        {menuOpen ? <X/> : <Menu/>}
+      </Button>
+      <nav id="studio-navigation" aria-label="Navegación principal" data-open={menuOpen} onClick={()=>setMenuOpen(false)}
+        className="studio-nav flex flex-wrap items-center justify-end gap-1">
         <Button variant="ghost" className={navItemClass("dashboard")} aria-current={active === "dashboard" ? "page" : undefined} onClick={onOpenDashboard}>
           <LayoutDashboard aria-hidden />
           Dashboard
@@ -104,8 +110,8 @@ export default function AppHeader({
             <LogOut />
           </Button>
         )}
-        {children}
-      </div>
+      </nav>
+      {children}
     </header>
   );
 }

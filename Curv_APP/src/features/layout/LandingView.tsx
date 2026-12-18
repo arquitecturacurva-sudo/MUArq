@@ -2,45 +2,26 @@ import LandingHero from "./LandingHero";
 import LandingProblems from "./LandingProblems";
 import LandingSolution from "./LandingSolution";
 import LandingAbout from "./LandingAbout";
-import { LANDING, SANS } from "./landingTheme";
+import { trackLocalProductEvent } from "../runtime/projectServices";
+import "./studioLanding.css";
 
-type LandingViewProps = {
+export type LandingViewProps = {
   canContinueWorkspace: boolean;
   openAuth: () => void;
   openDemo: (demoId: string) => void;
   continueWorkspace: () => void;
 };
-
-/**
- * The landing is dark-only and does not follow the in-app light/dark theme:
- * every section paints its own surface over this shell.
- */
-export default function LandingView({
-  canContinueWorkspace,
-  openAuth,
-  openDemo,
-  continueWorkspace,
-}: LandingViewProps) {
-  return (
-    <div
-      style={{
-        minHeight: "100vh",
-        fontFamily: SANS,
-        background: LANDING.surface,
-        color: LANDING.ink,
-        overflowX: "hidden",
-      }}
-    >
-      <main>
-        <LandingHero
-          canContinueWorkspace={canContinueWorkspace}
-          openAuth={openAuth}
-          continueWorkspace={continueWorkspace}
-        />
-        <LandingProblems />
-        <LandingSolution openDemo={openDemo} />
-        <LandingAbout openAuth={openAuth} />
-      </main>
-    </div>
-  );
+export default function LandingView(props:LandingViewProps){
+  const openDemo=(demoId:string)=>{
+    trackLocalProductEvent({name:"landing.demo_clicked",payload:{demoId}});
+    props.openDemo(demoId);
+  };
+  return <div className="cv-site">
+    <main>
+      <LandingHero {...props} openDemo={openDemo}/>
+      <LandingProblems/>
+      <LandingSolution openDemo={openDemo}/>
+    </main>
+    <LandingAbout openAuth={props.openAuth}/>
+  </div>;
 }

@@ -1,3 +1,4 @@
+import { Button, Checkbox } from "../ui/kit";
 import type { ExclusionsState } from "../../application/exclusions/exclusionsState";
 import { addExclusionItem, availableExclusionLibrary, groupVisibleExclusions } from "../../domain/exclusions/exclusionsRules";
 import type { ExclusionItem } from "../../domain/exclusions/exclusionsRules";
@@ -75,7 +76,7 @@ export function ExclusionsView({toolId, onPrint, state}: {toolId: string; onPrin
             </div>
           </div>
         )}
-        <div className="workspace-table" tabIndex={0} role="region" aria-label="Tabla de datos"><table style={{width:"100%",borderCollapse:"collapse"}}>
+        <div className="workspace-table studio-grid studio-exclusions" tabIndex={0} role="region" aria-label="Tabla de datos"><table style={{width:"100%",borderCollapse:"collapse"}}>
           <thead><tr style={{background:"#F8F6F1"}}>
             <th style={{padding:"5px 8px",fontSize:9,fontWeight:700,color:"#888",textAlign:"left",width:150}}>Categoría</th>
             <th style={{padding:"5px 8px",fontSize:9,fontWeight:700,color:"#888",textAlign:"left",width:150}}>Ítem</th>
@@ -87,22 +88,22 @@ export function ExclusionsView({toolId, onPrint, state}: {toolId: string; onPrin
           <tbody>
             {items.map((it,i)=>(
               <tr key={it.id} style={{background:i%2?"#fff":"#FAFAF7",borderBottom:"1px solid #F0EBE0",opacity:it.mostrar?1:0.45}}>
-                <td style={{padding:"6px 8px",fontSize:9,color:"#888"}}>{it.cat}</td>
-                <td style={{padding:"6px 8px",fontSize:10,fontWeight:600}}>{it.item}</td>
-                <td style={{padding:"6px 8px",fontSize:10,color:DK}}>
+                <td data-field="Categoría" style={{padding:"6px 8px",fontSize:9,color:"#888"}}>{it.cat}</td>
+                <td data-field="Ítem" style={{padding:"6px 8px",fontSize:10,fontWeight:600}}>{it.item}</td>
+                <td data-field="Texto para cliente" style={{padding:"6px 8px",fontSize:10,color:DK}}>
                   {editId===it.id
                     ?<div style={{display:"flex",gap:6}}><input value={editTexto} onChange={e=>setEditTexto(e.target.value)} style={{...si,flex:1,fontSize:10,padding:"4px 6px"}}/><Btn v="gd" sm onClick={saveEdit}>✓</Btn><Btn v="ol" sm onClick={()=>setEditId(null)}>×</Btn></div>
                     :<span onClick={()=>startEdit(it)} title="Clic para editar" style={{cursor:"text",borderBottom:"1px dashed #DDD"}}>{it.texto}</span>}
                 </td>
-                <td style={{padding:"6px 8px",textAlign:"center"}}>
+                <td data-field="Estado" style={{padding:"6px 8px",textAlign:"center"}}>
                   <select value={it.estado} onChange={e=>setEstado(it.id,e.target.value)} style={{...si,padding:"3px 5px",fontSize:9,width:"auto",background:ESTADO_BADGE[it.estado]?.bg,color:ESTADO_BADGE[it.estado]?.c,fontWeight:700,border:"none"}}>
                     {ESTADOS.map(e=><option key={e}>{e}</option>)}
                   </select>
                 </td>
-                <td style={{padding:"6px 8px",textAlign:"center"}}>
-                  <button onClick={()=>tog(it.id)} style={{width:16,height:16,borderRadius:3,border:"1px solid "+(it.mostrar?G:"#CCC"),background:it.mostrar?G:"#fff",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:8,color:"#fff",fontWeight:700,margin:"0 auto"}}>{it.mostrar?"✓":""}</button>
+                <td data-field="Mostrar" style={{padding:"6px 8px",textAlign:"center"}}>
+                  <Checkbox checked={it.mostrar} onCheckedChange={()=>tog(it.id)} aria-label={"Mostrar exclusión "+it.id}/>
                 </td>
-                <td style={{padding:"6px 4px",textAlign:"center"}}><button onClick={()=>del(it.id)} style={{background:"none",border:"none",color:"#DDD",cursor:"pointer",fontSize:13,lineHeight:1,padding:0}}>×</button></td>
+                <td data-field="" style={{padding:"6px 4px",textAlign:"center"}}><Button type="button" variant="ghost" size="icon-sm" className="studio-remove" aria-label={"Eliminar exclusión "+it.id} onClick={()=>del(it.id)}>×</Button></td>
               </tr>
             ))}
           </tbody>

@@ -1,10 +1,11 @@
+import { Search, FolderOpen, FileText, Building2, ClipboardList } from "lucide-react";
 import { DK, G, UI } from "../ui/tokens";
 import React, { useMemo } from "react";
 
 import type { ClientAccess } from "../../lib/billing";
 import type { ClientPlan } from "../../lib/tenant/clientService";
 import { DemoCards } from "../demos/DemoCards";
-import { Button, Card, Pill, StatusDot, type PillTone } from "../ui/kit";
+import { Button, Input, Card, Pill, StatusDot, type PillTone } from "../ui/kit";
 import NewProjectDialog from "./NewProjectDialog";
 import AppHeader from "./AppHeader";
 import type { DemoProjectDefinition } from "../demos/types";
@@ -102,9 +103,10 @@ const TRACK_STATE_TONE: Record<TrackState, PillTone> = {
 
 /** Small readout used across the metric strip. Value uses the title size, label the UI size. */
 function Stat({label, value, tone}: {label: string; value: React.ReactNode; tone?: PillTone}) {
+  const Icon=label==="Proyectos activos"?FolderOpen:label==="Honorarios"?FileText:label==="Obra cotizada"?Building2:ClipboardList;
   return (
-    <Card className="gap-1 p-4">
-      <div className="text-sm text-muted-foreground">{label}</div>
+    <Card className="studio-stat gap-1 p-4">
+      <div className="flex items-center gap-2 text-sm text-muted-foreground"><Icon size={16}/>{label}</div>
       <div
         className="text-title font-semibold"
         style={tone === "danger" ? {color: "var(--ui-danger)"} : tone === "success" ? {color: "var(--ui-success)"} : undefined}
@@ -165,6 +167,11 @@ export default function HomeView({
   toggleArchiveProject,
   handleDeleteProject,
 }: HomeViewProps) {
+  const [search,setSearch]=React.useState("");
+  const [statusFilter,setStatusFilter]=React.useState("");
+  const shownProjects=projectsWithMetrics.filter(({project,baseMeta})=>
+    (!statusFilter || (statusFilter==="archived" ? project.archived : !project.archived && project.commercialStatus===statusFilter)) &&
+    [project.name,baseMeta.projectName,baseMeta.client,baseMeta.location,project.location].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
   const showPaywall = !!paywallAccess && paywallAccess.reason !== "active";
   const activeProjects = projectsWithMetrics.filter(({project}) => !project.archived);
   const archivedCount = normalizedProjects.filter((item) => item.archived).length;
@@ -174,10 +181,16 @@ export default function HomeView({
       return acc;
     }, {} as Record<CommercialStatus, number>)
   ), [normalizedProjects]);
-  const totalCotizado = projectsWithMetrics.reduce((sum, item) => sum + item.metrics.construccion.cotizado, 0);
-  const totalValorizado = projectsWithMetrics.reduce((sum, item) => sum + item.metrics.seguimiento.valorizadoAc, 0);
-  const totalHonorarios = projectsWithMetrics.reduce((sum, item) => sum + item.metrics.diseno.honorario, 0);
-  const totalCobrado = projectsWithMetrics.reduce((sum, item) => sum + item.metrics.diseno.cobrado, 0);
+  const amountsByCurrency = (pick: (metrics: DashboardMetrics) => number) => {
+    const totals = new Map<ProjectCurrency,number>();
+    for (const {baseMeta,metrics} of projectsWithMetrics) {
+      const currency = baseMeta.currency || "PEN";
+      const value = pick(metrics);
+      if (value) totals.set(currency,(totals.get(currency) ?? 0)+value);
+    }
+    if (!totals.size) return formatMoneyByCurrency(0,projectsWithMetrics[0]?.baseMeta.currency || "PEN");
+    return [...totals].map(([currency,value])=><div key={currency}>{formatMoneyByCurrency(value,currency)}</div>);
+  };
   const ocPendientes = projectsWithMetrics.filter((item) => item.metrics.seguimiento.ocPendiente).length;
   const paywallTitle = !paywallAccess
     ? ""
@@ -190,7 +203,7 @@ export default function HomeView({
   return (
     <div
       style={{...themeVars, background: UI.bg, color: DK}}
-      className="min-h-screen overflow-x-hidden font-[Inter,'Helvetica_Neue',sans-serif]"
+      className="studio-home min-h-screen"
     >
       <AppHeader
         title="Dashboard"
@@ -226,7 +239,7 @@ export default function HomeView({
       {/* Keep the 24px page gutter while centering the dashboard at wide widths. */}
       <div className="px-6 pb-8 pt-4">
       <div className="mx-auto grid w-full max-w-[1180px] gap-4">
-        <SectionTitle title="Dashboard" hint="Proyectos, actividad comercial y estado operativo de tu estudio." />
+        <div className="studio-intro"><div><h1>Resumen del estudio</h1><p>Proyectos, propuestas y seguimiento de obra</p></div><span>{new Intl.DateTimeFormat("es-PE",{weekday:"long",day:"numeric",month:"long"}).format(new Date())}</span></div>
 
         {showPaywall && (
           <Card className="flex flex-wrap items-center justify-between gap-3 p-4" style={{borderColor: "var(--ui-warning)"}}>
@@ -261,18 +274,18 @@ export default function HomeView({
 
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Stat label="Proyectos activos" value={activeProjects.length} />
-          <Stat label="Honorarios" value={formatMoneyByCurrency(totalHonorarios, "PEN")} />
-          <Stat label="Obra cotizada" value={formatMoneyByCurrency(totalCotizado, "PEN")} />
-          <Stat label="OC pendientes" value={ocPendientes} tone={ocPendientes ? "danger" : "success"} />
+          <Stat label="Honorarios" value={amountsByCurrency(m=>m.diseno.honorario)} />
+          <Stat label="Obra cotizada" value={amountsByCurrency(m=>m.construccion.cotizado)} />
+          <Stat label="Órdenes pendientes" value={ocPendientes} tone={ocPendientes ? "danger" : "success"} />
         </section>
 
-        <section className="grid gap-4 lg:grid-cols-2">
+        <section className="studio-analysis grid gap-4 lg:grid-cols-2">
           <Card className="gap-3 p-4">
-            <SectionTitle title="Pipeline comercial" />
+            <SectionTitle title="Estado comercial" />
             <div className="grid gap-2.5">
               {COMMERCIAL_STATUS_OPTIONS.map((status) => {
                 const count = pipelineCounts[status] || 0;
-                const pct = activeProjects.length ? Math.max(4, (count / activeProjects.length) * 100) : 0;
+                const pct = activeProjects.length ? (count / activeProjects.length) * 100 : 0;
                 return (
                   <div key={status} className="grid gap-1">
                     <div className="flex justify-between text-sm">
@@ -319,10 +332,10 @@ export default function HomeView({
               ))}
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
-              <Stat label="Cobrado diseño" value={formatMoneyByCurrency(totalCobrado, "PEN")} />
-              <Stat label="Valorizado" value={formatMoneyByCurrency(totalValorizado, "PEN")} />
+              <Stat label="Diseño cobrado" value={amountsByCurrency(m=>m.diseno.cobrado)} />
+              <Stat label="Valorizado" value={amountsByCurrency(m=>m.seguimiento.valorizadoAc)} />
               <Stat
-                label="Conversión ganado"
+                label="Proyectos ganados"
                 value={activeProjects.length ? `${Math.round(((pipelineCounts.Ganado || 0) / activeProjects.length) * 100)}%` : "0%"}
               />
             </div>
@@ -330,20 +343,28 @@ export default function HomeView({
         </section>
 
         <Card className="gap-4 p-4">
-          <SectionTitle title="Proyectos" hint="Abre el workspace o ajusta la ficha comercial." />
+          <div className="studio-project-filter">
+            <SectionTitle title="Proyectos"/>
+            <label><Search size={16}/><Input type="search" aria-label="Buscar proyectos" placeholder="Proyecto, cliente o ubicación" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+            <select aria-label="Filtrar proyectos por estado" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}>
+              <option value="">Todos los estados</option>{COMMERCIAL_STATUS_OPTIONS.map(status=><option key={status}>{status}</option>)}
+              <option value="archived">Archivados</option>
+            </select>
+          </div>
+          {!!projectsWithMetrics.length && !shownProjects.length && <div>No hay coincidencias. <Button size="sm" variant="outline" onClick={()=>{setSearch("");setStatusFilter("")}}>Limpiar filtros</Button></div>}
           {!projectsWithMetrics.length ? (
             <div className="rounded-lg border border-dashed border-border p-5" style={{background: UI.panel}}>
               <div className="text-title font-semibold">Todavía no hay proyectos</div>
               <div className="mt-1 text-sm text-muted-foreground">
-                Usa <b>Nuevo proyecto</b> arriba a la derecha para crear el primero.
+                Usa <b>Nuevo proyecto</b> para crear el primero.
               </div>
             </div>
           ) : (
             <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-3">
-              {projectsWithMetrics.map(({project, baseMeta, metrics, disenoGantt, obraGantt}) => (
+              {shownProjects.map(({project, baseMeta, metrics, disenoGantt, obraGantt}) => (
                 <article
                   key={project.id}
-                  className="grid gap-3 rounded-lg border border-border-soft p-4"
+                  className="studio-project grid gap-3 rounded-lg border border-border-soft p-4"
                   style={{background: UI.panel}}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -404,7 +425,7 @@ export default function HomeView({
           )}
         </Card>
 
-        <Card className="gap-4 p-4">
+        <Card className="studio-examples gap-4 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <SectionTitle title="Proyectos demo" hint="Precargados y separados de tus datos." />
             <Button variant="outline" size="sm" onClick={openDemoHub}>Ver galería completa</Button>

@@ -2,6 +2,7 @@ import type { CotPartida } from "../project/construction";
 import { normalizeCotUnit } from "../project/quotationImport";
 
 export type SourceQuoteRow = {
+  responsable?:string; unpriced?:boolean;
   categoria: string | null; codigo: string | null; descripcion: string; unidad: string | null;
   cantidad: string | null; precioUnitario: string | null; manoObra: string | null; materiales: string | null;
   utilidadPct: string | null; riesgoPct: string | null; parcial: string | null;
@@ -9,7 +10,11 @@ export type SourceQuoteRow = {
   region?: {x: number; y: number; width: number; height: number};
   ocrConfidence?: number;
 };
+export type QuoteCharges = { obraPct:number; utilidadPct:number };
 export type SourceQuote = {
+  joint?: {base:number; supplier:string; workPct:number; supervisionPct:number; pending:number};
+  paymentTerms?: string;
+  verifiedCharges?: QuoteCharges;
   moneda: "PEN" | "USD" | "MXN" | null; preciosIncluyenIgv: boolean | null;
   igvPct: string | null; gastosGeneralesPct: string | null; supervisionPct: string | null;
   total: string | null; advertencias: string[]; partidas: SourceQuoteRow[];
@@ -19,6 +24,8 @@ export type QuoteExtraction = {
   model: string; schemaVersion: string; fileName: string; fileHash: string;
 };
 export type QuoteDraft = {
+  responsable?:string; unpriced?:boolean;
+  batch?: "matched" | "global" | "unit" | "calculate";
   id: string; selected: boolean; reviewed: boolean; categoria: string; codigo: string; descripcion: string;
   unidad: string; cantidad: number | null; precioUnitario: number | null; manoObra: number | null;
   materiales: number | null; utilidadPct: number | null; riesgoPct: number | null; parcial: number | null;
@@ -61,7 +68,9 @@ export function buildQuoteDrafts(document: SourceQuote): QuoteDraft[] {
     manoObra: parseConstructionNumber(row.manoObra), materiales: parseConstructionNumber(row.materiales),
     utilidadPct: parseConstructionNumber(row.utilidadPct), riesgoPct: parseConstructionNumber(row.riesgoPct),
     parcial: parseConstructionNumber(row.parcial),
-    mode: row.precioUnitario !== null ? "offered" : "costs", pagina: row.pagina, evidencia: row.evidencia, acceptPartialDifference: false,
+    ...(row.responsable ? {responsable:row.responsable} : {}),
+    ...(row.unpriced ? {unpriced:true} : {}),
+    mode: row.unpriced || row.precioUnitario !== null ? "offered" : "costs", pagina: row.pagina, evidencia: row.evidencia, acceptPartialDifference: false,
     region: row.region, ocrConfidence: row.ocrConfidence,
   }));
 }
@@ -77,6 +86,7 @@ export function quoteDraftIssues(row: QuoteDraft): string[] {
   if (!normalizeCotUnit(row.unidad)) issues.push("Unidad no reconocida");
   if (row.cantidad === null || !Number.isFinite(row.cantidad) || row.cantidad <= 0) issues.push("Revisa el metrado");
   if (row.mode === "offered") {
+    if (row.unpriced && row.precioUnitario===null && row.parcial===null) return issues;
     if (row.precioUnitario === null || !Number.isFinite(row.precioUnitario) || row.precioUnitario <= 0) issues.push("Falta precio unitario");
   } else {
     if (row.manoObra === null || row.materiales === null || !Number.isFinite(row.manoObra) || !Number.isFinite(row.materiales) ||
@@ -102,6 +112,7 @@ export function createSpecializedQuoteParts(rows: QuoteDraft[], extraction: Quot
   if (!["net", "gross"].includes(options.prices) || !Number.isFinite(options.igvPct) || options.igvPct < 0 || options.igvPct > 100) throw new Error("Confirma el tratamiento del IGV.");
   if (options.prices === "gross" && selected.some(r => r.mode === "costs")) throw new Error("Para descontar IGV, usa precio ofertado por partida.");
   if (selected.some(r => !r.reviewed || quoteDraftIssues(r).length)) throw new Error("Revisa y confirma cada partida seleccionada.");
+  const joint = extraction.document.joint;
   const parts: CotPartida[] = selected.map((row, index) => ({
     id: options.startId + index, categoria: row.categoria.trim() || "General", codPartida: row.codigo.trim(),
     descripcion: row.descripcion.trim(), und: row.unidad, cant: row.cantidad!,
@@ -109,10 +120,15 @@ export function createSpecializedQuoteParts(rows: QuoteDraft[], extraction: Quot
     materiales: row.mode === "costs" ? row.materiales! : 0,
     utilidadPct: row.mode === "costs" ? row.utilidadPct ?? 0 : 0,
     riesgoPct: row.mode === "costs" ? row.riesgoPct ?? 0 : 0,
-    ...(row.mode === "offered" ? { precioUnitarioFijo: row.precioUnitario! / (options.prices === "gross" ? 1 + options.igvPct / 100 : 1) } : {}),
-    importSource: extraction.schemaVersion === "obra-local-v1" ? "pdf-local" : "document-ai", reviewStatus: "reviewed", importBatchId: options.batchId,
+    ...(row.mode === "offered" && row.precioUnitario!==null ? { precioUnitarioFijo: row.precioUnitario! / (options.prices === "gross" ? 1 + options.igvPct / 100 : 1) } : {}),
+    importSource: extraction.schemaVersion === "obra-local-v1" ? "pdf-local" : "document-ai", reviewStatus: row.unpriced && row.precioUnitario===null ? "pending" : "reviewed", importBatchId: options.batchId,
     documentImport: { fileName: extraction.fileName, fileHash: extraction.fileHash, page: row.pagina,
       evidence: row.evidencia, model: extraction.model, schemaVersion: extraction.schemaVersion,
+      ...(row.mode==="offered" && row.manoObra!==null && row.materiales!==null && row.manoObra>=0 && row.materiales>=0
+        ? {breakdown:{manoObra:row.manoObra,materiales:row.materiales}} : {}),
+      ...(joint ? {responsable:row.responsable, unpriced:!!row.unpriced,
+        workPct:row.responsable===joint.supplier ? joint.workPct : 0, supervisionPct:joint.supervisionPct} : {}),
+      ...(extraction.document.verifiedCharges ? {charges:extraction.document.verifiedCharges} : {}),
       originalUnitPrice: row.precioUnitario, pricesIncludedIgv: options.prices === "gross", region: row.region },
   }));
   assertQuotationImportSize(parts);

@@ -1,3 +1,4 @@
+import { StudioDrawing } from "../layout/StudioDrawing";
 import { ArrowRight, Check, Coins, MapPin, Ruler } from "lucide-react";
 import { Button, Card, Pill, type PillTone } from "../ui/kit";
 import { DEMO_DEFINITIONS } from "./demoDefinitions";
@@ -33,11 +34,12 @@ export function DemoCards({
 }: DemoCardsProps) {
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-4">
-      {definitions.map((definition) => (
+      {definitions.map((definition,index) => (
         <Card
           key={`${definition.id}-v${definition.version}`}
-          className="flex flex-col gap-4 p-5 transition-colors hover:border-brand"
+          className="studio-demo flex flex-col gap-4 p-5 transition-colors hover:border-brand"
         >
+          {!compact && <div className="studio-art"><StudioDrawing variant={index}/></div>}
           <div className="flex items-center justify-between gap-2">
             <Pill tone="brand">Proyecto demo</Pill>
             <Pill tone={STATUS_TONE[definition.displayStatus]} dot>

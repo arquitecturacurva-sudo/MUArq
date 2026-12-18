@@ -106,7 +106,7 @@ function documentView(id: ProjectToolId, data: Record<string, unknown>, meta: Pr
         partidas: list("cot.partidas", [newCotPartida(1, COT_CATEGORIES_BASE[0])]),
         nCuenta: text("cot.nCuenta"), banco: text("cot.banco"), cci: text("cot.cci"),
         ggPct: number("cot.ggPct"), supPct: number("cot.supPct"), igvPct: number("cot.igvPct", 18),
-        condPago: text("cot.condPago", "50% adelanto y 50% contra entrega"), obs: text("cot.obs"),
+        condPago: text("cot.condPago"), obs: text("cot.obs"),
         showPendingOcrOnly: false,
       };
       return <QuotationView toolId={id} onPrint={onPrint} state={readOnlyState(values)} services={{ formatMoney, trackEvent: () => undefined }} />;

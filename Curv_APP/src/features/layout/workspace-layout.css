@@ -5,7 +5,7 @@
   height: 100dvh;
   min-width: 0;
   overflow: hidden;
-  font-family: Inter, "Helvetica Neue", sans-serif;
+  font-family:var(--sans);
   background: var(--ui-bg);
   color: var(--ui-text);
 }
@@ -27,7 +27,7 @@
   overflow: auto;
   /* Same 24px gutter as AppHeader and the dashboard, so the content edge never shifts
      when moving between screens. */
-  padding: 16px 24px 24px;
+  padding: 24px clamp(20px,2.1vw,38px) 40px;
   background: var(--ui-bg);
 }
 
@@ -47,15 +47,13 @@
     overflow: visible;
   }
 
-  /* The icon rail is a desktop affordance: stacked above the tool pane it would be a
-     56px-tall strip of icons with no room for the labels, so mobile always gets the
-     full-width sidebar regardless of the persisted collapsed state. */
+  /* The compact menu expands above the active tool. */
   [data-workspace-shell] [data-tour-id="sidebar"],
   [data-workspace-shell] [data-tour-id="sidebar"][data-collapsed] {
     width: 100%;
     height: auto;
-    max-height: 48vh;
-    max-height: 48svh;
+    max-height: 75vh;
+    max-height: 75svh;
     border-right: 0;
     border-bottom: 1px solid var(--ui-border);
     box-shadow: none;
@@ -65,28 +63,29 @@
     flex: none;
     width: 100%;
     overflow: visible;
-    /* Leave the final action above the floating help button and the home indicator. */
-    padding: 16px 16px calc(84px + env(safe-area-inset-bottom));
+    padding: 16px 16px calc(32px + env(safe-area-inset-bottom));
   }
 }
 
 @media screen and (max-width: 860px) {
   /* Keep editable fields readable without letting wide tables resize the page. */
-  [data-workspace-main] [data-tool-grid]:not([data-doc-id], [data-doc-id] *) {
+  [data-tool-grid]:not([data-doc-id], [data-doc-id] *) {
     grid-template-columns: minmax(0, 1fr) !important;
   }
-  [data-workspace-main] [data-tool-grid] > * { min-width: 0; }
+  [data-tool-grid] > * { min-width: 0; }
   /* Clear desktop column spans so optional add/edit panels do not create implicit columns. */
-  [data-workspace-main] [data-tool-grid]:not([data-doc-id], [data-doc-id] *) > * {
+  [data-tool-grid]:not([data-doc-id], [data-doc-id] *) > * {
     grid-column: auto !important;
   }
-  [data-workspace-main] [data-doc-id],
-  [data-workspace-main] .workspace-table {
+  [data-doc-id],
+  .workspace-table {
     max-width: 100%;
     overflow-x: auto;
   }
-  [data-workspace-main] .workspace-table > table { min-width: 600px; }
-  [data-workspace-main] .workspace-actions { flex-wrap: wrap; gap: 8px; min-width: 0; }
+  [data-doc-id] [data-tool-grid]{grid-template-columns:minmax(0,1fr)!important}
+  [data-doc-id] [data-tool-grid] > div{flex-wrap:wrap;gap:6px;overflow-wrap:anywhere}
+  .workspace-table:not(.studio-grid) > table { min-width: 600px; }
+  .workspace-actions { flex-wrap: wrap; gap: 8px; min-width: 0; }
   [data-workspace-main] input:not([type="checkbox"]):not([type="radio"]),
   [data-workspace-main] select,
   [data-workspace-main] textarea {
@@ -98,4 +97,67 @@
 @media screen and (max-width: 860px) {
   .workspace-dialog { max-height: 90dvh !important; overflow-y: auto !important; }
   .workspace-dialog > div { flex-shrink: 0; }
+}
+
+/* Only editable tables opt into this layout. Client documents keep their print grid. */
+.studio-grid{container:editor / inline-size;max-width:100%;overflow-x:auto;font-variant-numeric:tabular-nums}
+.studio-grid:is(.studio-program,.studio-schedule,.studio-valuation){container-name:wide-editor}
+.studio-grid table{border-color:var(--ui-border-soft)!important}
+.studio-grid thead tr,.studio-grid tfoot tr{background:var(--ui-bg)!important}
+.studio-grid th{font-size:12px!important;padding-block:12px!important;color:var(--ui-text-muted)!important;white-space:normal!important;border-color:var(--ui-border-soft)!important}
+.studio-grid td{font-size:13px!important;border-color:var(--ui-border-soft)!important}
+.studio-grid tbody tr{background:var(--ui-card)!important;border-bottom:1px solid var(--ui-border-soft)!important}
+.studio-grid tbody tr:focus-within,.studio-grid tbody tr:hover{background:var(--ui-bg)!important;opacity:1!important}
+.studio-grid :is(input,select,textarea){font-size:14px!important;border-color:var(--ui-border)!important}
+.studio-remove[data-slot=button]{color:var(--ui-text-muted);font-size:19px;font-weight:400}
+.studio-remove[data-slot=button]:hover{background:#fff1ec;color:#b53124}
+.studio-milestone[data-slot=button]{display:grid;height:auto;white-space:normal;text-align:left;gap:5px;justify-content:stretch;padding:14px}
+.studio-milestone[data-slot=button][aria-pressed=true]{background:var(--ui-accent-soft);border-color:var(--ui-accent)}
+.studio-milestone[data-slot=button] :is(div,span){font-size:13px!important}
+.studio-milestone[data-slot=button]>div:last-child{color:var(--ui-text-muted)!important}
+
+@container (max-width:1550px){
+  .studio-schedule table{--editor-display:grid;--editor-cols:6}
+}
+@container wide-editor (max-width:1100px){
+  .studio-grid table{--editor-display:grid;--editor-cols:4}
+}
+@container (max-width:750px){
+  .studio-grid table{--editor-display:grid;--editor-cols:2}
+}
+@container (max-width:310px){
+  .studio-grid table{--editor-cols:1}
+}
+/* The display variable is inherited by the editor rows, never by their fields. */
+.studio-grid table{display:var(--editor-display,table);min-width:0!important;grid-template-columns:minmax(0,1fr)}
+.studio-grid :is(tbody,tfoot){display:var(--editor-display,table-row-group);grid-template-columns:minmax(0,1fr)}
+.studio-grid :is(tbody,tfoot) tr{display:var(--editor-display,table-row);grid-template-columns:repeat(var(--editor-cols,1),minmax(0,1fr));gap:12px 14px;align-items:end;padding:16px 8px}
+.studio-grid td[colspan]{grid-column:1/-1}
+.studio-grid td{min-width:0;overflow-wrap:anywhere}
+.studio-grid td:before{display:block;font-size:12px;color:var(--ui-text-muted);font-weight:550;font-style:normal;margin-bottom:6px}
+.studio-grid :is(input,select,textarea){width:100%!important;min-width:0!important}
+.studio-grid tbody td:is([data-field="Descripción"],[data-field="Predecesora"],[data-field="Texto para cliente"],[data-field="Entregable"],[data-field="Espacio"],[data-field="Notas"]){grid-column:span min(2,var(--editor-cols,1))}
+.studio-grid .studio-remove{margin-left:auto}
+@container (max-width:1550px){
+  .studio-schedule thead{display:none}
+  .studio-schedule [data-field]:not([data-field=""]):before{content:attr(data-field)}
+  .studio-schedule td{padding:0!important;width:auto!important;text-align:left!important}
+}
+@container wide-editor (max-width:1100px){
+  .studio-grid thead{display:none}
+  .studio-grid [data-field]:not([data-field=""]):before{content:attr(data-field)}
+  .studio-grid td{padding:0!important;width:auto!important;text-align:left!important}
+  .studio-schedule td[data-field="Avance %"]{grid-column:4;grid-row:2}
+  .studio-grid tfoot td:empty{display:none}
+}
+@container (max-width:750px){
+  .studio-grid thead{display:none}
+  .studio-grid [data-field]:not([data-field=""]):before{content:attr(data-field)}
+  .studio-grid td{padding:0!important;width:auto!important;text-align:left!important}
+  .studio-grid :is(input,select,textarea){font-size:16px!important}
+  .studio-grid td[data-field="Aspecto"]{grid-column:1/-1}
+}
+
+@container wide-editor (max-width:750px){
+  .studio-schedule td[data-field="Avance %"]{grid-column:auto;grid-row:auto}
 }

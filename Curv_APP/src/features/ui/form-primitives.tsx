@@ -1,11 +1,12 @@
+import { Input } from "../../components/ui/input";
 import { Button as KitButton } from "../../components/ui/button";
 import { lb, si } from "./tokens";
 import type { BtnProps, BtnVariant, FldProps, InpProps, SelProps } from "./form-primitives.types";
 
 // Legacy compatibility API; new forms use components/ui directly.
 export const Fld = ({label,children}: FldProps) => <div style={{marginBottom:12,minWidth:0}}><label style={lb}>{label}</label>{children}</div>;
-export const Inp = ({value,onChange,type="text",placeholder,min}: InpProps) => <input type={type} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} min={min} className="kit-focus" style={si}/>;
-export const Sel = ({value,onChange,options}: SelProps) => <select value={value} onChange={e=>onChange(e.target.value)} className="kit-focus" style={{...si,appearance:"none"}}>{options.map(o=><option key={o}>{o}</option>)}</select>;
+export const Inp = ({value,onChange,type="text",placeholder,min}: InpProps) => <Input type={type} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} min={min} className="kit-focus"/>;
+export const Sel = ({value,onChange,options}: SelProps) => <select value={value} onChange={e=>onChange(e.target.value)} className="kit-focus" style={{...si,appearance:"auto"}}>{options.map(o=><option key={o}>{o}</option>)}</select>;
 /**
  * Legacy button API kept as a facade over the shadcn <Button>, so the ~100 existing
  * `Btn` call sites across the nine tools pick up the standard control without edits.

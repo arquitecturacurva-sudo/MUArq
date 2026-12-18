@@ -76,13 +76,13 @@ export default function AuthView({
         backgroundPosition: "center",
         backgroundRepeat: "no-repeat",
       }}
-      className="flex min-h-screen flex-col"
+      className="studio-auth flex min-h-screen flex-col"
     >
 
       <header className="flex items-center justify-between gap-3 px-6 py-4">
         <div className="flex items-center gap-2.5">
           <Brand />
-          <span className="text-sm text-white/70">Acceso seguro por cliente</span>
+          <span className="text-sm text-white/70">Acceso al estudio</span>
         </div>
         <div className="flex items-center gap-1">
           <Button
@@ -178,13 +178,13 @@ export default function AuthView({
 
           <p className="m-0 text-center text-sm text-muted-foreground">
             {isLogin ? "¿No tienes cuenta?" : "¿Ya tienes una cuenta?"}{" "}
-            <button
+            <Button variant="link"
               type="button"
               onClick={() => setMode(isLogin ? "register" : "login")}
               className="kit-focus cursor-pointer border-0 bg-transparent p-0 font-medium text-foreground underline underline-offset-2"
             >
               {isLogin ? "Regístrate" : "Inicia sesión"}
-            </button>
+            </Button>
           </p>
         </Card>
       </main>

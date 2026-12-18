@@ -1,3 +1,4 @@
+import { Button } from "../ui/kit";
 import type React from "react";
 import type { ChangeOrderState } from "../../application/change-order/changeOrderState";
 import { CHANGE_ORDER_CONDITIONS, formatChangeOrderAmount, hasChangeOrderContent } from "../../domain/change-order/changeOrderRules";
@@ -69,7 +70,7 @@ export function ChangeOrderView({toolId, onPrint, state, moneySymbol}: {toolId: 
           <Fld label="Estado de resolución"><Sel value={estadoResolucion} onChange={(value)=>{if (isValidOcResolutionStatus(value)) sEstadoResolucion(value);}} options={["Pendiente","Resuelto"]}/></Fld>
         </div>
         <p style={{...lb,color:G,margin:"8px 0"}}>3. Detalle comparativo</p>
-        <div className="workspace-table" tabIndex={0} role="region" aria-label="Tabla de datos"><table style={{width:"100%",borderCollapse:"collapse",marginBottom:12}}>
+        <div className="workspace-table studio-grid studio-change" tabIndex={0} role="region" aria-label="Tabla de datos"><table style={{width:"100%",borderCollapse:"collapse",marginBottom:12}}>
           <thead><tr style={{background:"#F8F6F1"}}>
             {["Ítem","Antes","Después"].map(h=><th key={h} style={{padding:"6px 10px",fontSize:9,fontWeight:700,color:"#888",textAlign:"left",borderBottom:"1px solid #E5DDD0"}}>{h}</th>)}
           </tr></thead>
@@ -80,9 +81,9 @@ export function ChangeOrderView({toolId, onPrint, state, moneySymbol}: {toolId: 
               ["Plazo",antesPlazo,santesPlazo,despPlazo,sdespPlazo],
             ] as [string,string,React.Dispatch<React.SetStateAction<string>>,string,React.Dispatch<React.SetStateAction<string>>][]).map(([lbl,vA,sA,vD,sD])=>(
               <tr key={lbl} style={{borderBottom:"1px solid #F0EBE0"}}>
-                <td style={{padding:"6px 10px",fontSize:10,fontWeight:700,width:90,verticalAlign:"middle"}}>{lbl}</td>
-                <td style={{padding:"4px 6px",width:"42%"}}><input value={vA} onChange={e=>sA(e.target.value)} placeholder="Estado anterior..." style={{...si,fontSize:10,padding:"5px 8px"}}/></td>
-                <td style={{padding:"4px 6px",width:"42%"}}><input value={vD} onChange={e=>sD(e.target.value)} placeholder="Estado nuevo..." style={{...si,fontSize:10,padding:"5px 8px"}}/></td>
+                <td data-field="Aspecto" style={{padding:"6px 10px",fontSize:10,fontWeight:700,width:90,verticalAlign:"middle"}}>{lbl}</td>
+                <td data-field="Anterior" style={{padding:"4px 6px",width:"42%"}}><input value={vA} onChange={e=>sA(e.target.value)} placeholder="Estado anterior..." style={{...si,fontSize:10,padding:"5px 8px"}}/></td>
+                <td data-field="Nuevo" style={{padding:"4px 6px",width:"42%"}}><input value={vD} onChange={e=>sD(e.target.value)} placeholder="Estado nuevo..." style={{...si,fontSize:10,padding:"5px 8px"}}/></td>
               </tr>
             ))}
           </tbody>
@@ -95,7 +96,7 @@ export function ChangeOrderView({toolId, onPrint, state, moneySymbol}: {toolId: 
           <Fld label="Hito de pago"><Inp value={hitoPago} onChange={shitoPago} placeholder="Cómo y cuándo se cobra"/></Fld>
           <Fld label="Ajuste de cronograma">
             <div style={{display:"flex",gap:6,marginBottom:6}}>
-              {["Sí","No"].map(o=><button key={o} onClick={()=>sajusteCron(o)} style={{...si,width:"auto",padding:"6px 16px",background:ajusteCron===o?DK:"#FDFCF9",color:ajusteCron===o?"#fff":DK,cursor:"pointer",fontWeight:600}}>{o}</button>)}
+              {["Sí","No"].map(o=><Button key={o} onClick={()=>sajusteCron(o)} aria-pressed={ajusteCron===o} variant={ajusteCron===o?"default":"outline"}>{o}</Button>)}
             </div>
             {ajusteCron==="Sí"&&<input value={notaCron} onChange={e=>snotaCron(e.target.value)} placeholder="Nota breve sobre el ajuste..." style={{...si,fontSize:10}}/>}
           </Fld>

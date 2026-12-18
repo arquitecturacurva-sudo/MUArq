@@ -1,3 +1,4 @@
+import { Button } from "../ui/kit";
 import { useEffect, useMemo } from "react";
 import { newObraPartida } from "../../domain/project/construction";
 import { fDate, fDateShort } from "../../domain/project/calendar";
@@ -75,35 +76,35 @@ export function ConstructionScheduleView({toolId, onPrint, state, services}: {to
 
       <div style={cardS}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10,flexWrap:"wrap",gap:8}}>
-          <div style={{...lb,color:G,margin:0}}>Partidas + dependencias (Fin a Inicio · Inicio a Inicio · Fin a Fin + Desfase)</div>
+          <div style={{...lb,color:G,margin:0}}>Partidas y dependencias</div>
           <div className="workspace-actions" style={{display:"flex",gap:8}}>
             <Btn v="ol" sm onClick={addPartida}>+ Partida</Btn>
             <Btn v="gd" sm onClick={syncFromCotizacion}>Actualizar desde Cotización</Btn>
           </div>
         </div>
-        <div style={{fontSize:9,color:"#8A93A0",marginBottom:10}}>{syncAt ? `Última sincronización: ${new Date(syncAt).toLocaleString("es-PE")}` : "Sincroniza para traer partidas de Cotización."}</div>
+        <div style={{fontSize:13,color:"var(--ui-text-muted)",marginBottom:14}}>{syncAt ? `Última sincronización: ${new Date(syncAt).toLocaleString("es-PE")}` : "Sincroniza para traer partidas de Cotización."}</div>
         <div style={{overflowX:"auto"}}>
-          <div className="workspace-table" tabIndex={0} role="region" aria-label="Tabla de datos"><table style={{width:"100%",borderCollapse:"collapse"}}>
+          <div className="workspace-table studio-grid studio-schedule" tabIndex={0} role="region" aria-label="Tabla de datos"><table style={{width:"100%",borderCollapse:"collapse"}}>
             <thead><tr style={{background:"#F8F6F1"}}>{["Categoría","Cod.","Descripción","UND","Cant.","Dur. días","Predecesora","Tipo","Desfase","Avance %","Inicio","Fin","Checklist",""].map((h) => <th key={h} style={{padding:"6px 7px",fontSize:9,color:"#888",textAlign:h==="Descripción"?"left":"right",borderBottom:"1px solid #E5DDD0",whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
             <tbody>
               {!partidas.length && <tr><td colSpan={14} style={{padding:"20px 0",textAlign:"center",fontSize:10,color:"#AAA"}}>No hay partidas. Sincroniza o agrega manualmente.</td></tr>}
               {partidas.map((item, idx) => {
                 const row = plan.rowsById.get(item.id); const ok = row?.depLista ?? true;
                 return <tr key={item.id} style={{background:idx%2 ? "#fff" : "#FAFAF7",borderBottom:"1px solid #F0EBE0"}}>
-                  <td style={{padding:"6px 7px"}}><input value={item.categoria} onChange={(e) => upString(item.id, "categoria", e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,minWidth:112}}/></td>
-                  <td style={{padding:"6px 7px"}}><input value={item.codPartida} onChange={(e) => upString(item.id, "codPartida", e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,width:84,textAlign:"right"}}/></td>
-                  <td style={{padding:"6px 7px"}}><input value={item.descripcion} onChange={(e) => upString(item.id, "descripcion", e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,minWidth:180}}/></td>
-                  <td style={{padding:"6px 7px"}}><input value={item.und} onChange={(e) => upString(item.id, "und", e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,width:62}}/></td>
-                  <td style={{padding:"6px 7px"}}><input type="number" min="0" value={item.cant} onChange={(e) => upNumber(item.id, "cant", e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,width:70,textAlign:"right"}}/></td>
-                  <td style={{padding:"6px 7px"}}><input type="number" min="1" value={item.duracionDias} onChange={(e) => upNumber(item.id, "duracionDias", e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,width:74,textAlign:"right"}}/></td>
-                  <td style={{padding:"6px 7px"}}><select value={item.predecesoraId ?? ""} onChange={(e) => upPred(item.id, e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,minWidth:145}}><option value="">Sin predecesora</option>{partidas.filter((opt) => opt.id !== item.id).map((opt) => <option key={opt.id} value={opt.id}>{opt.codPartida || `#${opt.id}`} · {opt.descripcion || "Partida"}</option>)}</select></td>
-                  <td style={{padding:"6px 7px"}}><select value={item.tipoDep} onChange={(e) => upDep(item.id, e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,width:136}}><option value="FS">Fin a Inicio</option><option value="SS">Inicio a Inicio</option><option value="FF">Fin a Fin</option></select></td>
-                  <td style={{padding:"6px 7px"}}><input type="number" value={item.desfaseDias} onChange={(e) => upNumber(item.id, "desfaseDias", e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,width:70,textAlign:"right"}}/></td>
-                  <td style={{padding:"6px 7px"}}><input type="number" min="0" max="100" value={item.avancePct} onChange={(e) => upNumber(item.id, "avancePct", e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,width:74,textAlign:"right"}}/></td>
-                  <td style={{padding:"6px 7px",fontSize:9,textAlign:"right"}}>{row?.inicioPlan ? fDateShort(row.inicioPlan) : "—"}</td>
-                  <td style={{padding:"6px 7px",fontSize:9,textAlign:"right"}}>{row?.finPlan ? fDateShort(row.finPlan) : "—"}</td>
-                  <td style={{padding:"6px 7px",textAlign:"center"}}><span title={row?.depTexto} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:18,height:18,borderRadius:4,border:`1px solid ${ok?"#7BA862":"#D1B074"}`,background:ok?"#EAF6DF":"#F9F0DC",color:ok?"#3F6A28":"#8A6D3A",fontSize:10,fontWeight:800}}>{ok?"✓":"!"}</span></td>
-                  <td style={{padding:"6px 7px",textAlign:"center"}}><button onClick={() => removePartida(item.id)} style={{background:"none",border:"none",color:"#CCC",fontSize:13,cursor:"pointer",padding:0}}>×</button></td>
+                  <td data-field="Categoría" style={{padding:"6px 7px"}}><input value={item.categoria} onChange={(e) => upString(item.id, "categoria", e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,minWidth:112}}/></td>
+                  <td data-field="Código" style={{padding:"6px 7px"}}><input value={item.codPartida} onChange={(e) => upString(item.id, "codPartida", e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,width:84,textAlign:"right"}}/></td>
+                  <td data-field="Descripción" style={{padding:"6px 7px"}}><input value={item.descripcion} onChange={(e) => upString(item.id, "descripcion", e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,minWidth:180}}/></td>
+                  <td data-field="Unidad" style={{padding:"6px 7px"}}><input value={item.und} onChange={(e) => upString(item.id, "und", e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,width:62}}/></td>
+                  <td data-field="Cantidad" style={{padding:"6px 7px"}}><input type="number" min="0" value={item.cant} onChange={(e) => upNumber(item.id, "cant", e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,width:70,textAlign:"right"}}/></td>
+                  <td data-field="Duración (días)" style={{padding:"6px 7px"}}><input type="number" min="1" value={item.duracionDias} onChange={(e) => upNumber(item.id, "duracionDias", e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,width:74,textAlign:"right"}}/></td>
+                  <td data-field="Predecesora" style={{padding:"6px 7px"}}><select value={item.predecesoraId ?? ""} onChange={(e) => upPred(item.id, e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,minWidth:145}}><option value="">Sin predecesora</option>{partidas.filter((opt) => opt.id !== item.id).map((opt) => <option key={opt.id} value={opt.id}>{opt.codPartida || `#${opt.id}`} · {opt.descripcion || "Partida"}</option>)}</select></td>
+                  <td data-field="Dependencia" style={{padding:"6px 7px"}}><select value={item.tipoDep} onChange={(e) => upDep(item.id, e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,width:136}}><option value="FS">Fin a Inicio</option><option value="SS">Inicio a Inicio</option><option value="FF">Fin a Fin</option></select></td>
+                  <td data-field="Desfase" style={{padding:"6px 7px"}}><input type="number" value={item.desfaseDias} onChange={(e) => upNumber(item.id, "desfaseDias", e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,width:70,textAlign:"right"}}/></td>
+                  <td data-field="Avance %" style={{padding:"6px 7px"}}><input type="number" min="0" max="100" value={item.avancePct} onChange={(e) => upNumber(item.id, "avancePct", e.target.value)} style={{...si,padding:"5px 6px",fontSize:10,width:74,textAlign:"right"}}/></td>
+                  <td data-field="Inicio" style={{padding:"6px 7px",fontSize:9,textAlign:"right"}}>{row?.inicioPlan ? fDateShort(row.inicioPlan) : "—"}</td>
+                  <td data-field="Fin" style={{padding:"6px 7px",fontSize:9,textAlign:"right"}}>{row?.finPlan ? fDateShort(row.finPlan) : "—"}</td>
+                  <td data-field="Control" style={{padding:"6px 7px",textAlign:"center"}}><span title={row?.depTexto} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:18,height:18,borderRadius:4,border:`1px solid ${ok?"#7BA862":"#D1B074"}`,background:ok?"#EAF6DF":"#F9F0DC",color:ok?"#3F6A28":"#8A6D3A",fontSize:10,fontWeight:800}}>{ok?"✓":"!"}</span></td>
+                  <td data-field="" style={{padding:"6px 7px",textAlign:"center"}}><Button type="button" variant="ghost" size="icon-sm" className="studio-remove" aria-label={"Eliminar partida "+item.descripcion} onClick={() => removePartida(item.id)}>×</Button></td>
                 </tr>;
               })}
             </tbody>

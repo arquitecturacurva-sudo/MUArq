@@ -4,7 +4,7 @@
  *
  * Rules this kit encodes:
  * - Two button roles: `default` (solid, primary) and `outline` (secondary). `ghost` is
- *   for icon-only and toolbar affordances; `brand` is the single gold CTA per surface;
+ *   for icon-only and toolbar affordances; `brand` is the single accent CTA per surface;
  *   `destructive` is for destructive actions only.
  * - One `Pill` for every status/metadata chip, coloured by `tone` rather than by a
  *   bespoke border/background per usage. Status always has visible text; colour is supplementary.

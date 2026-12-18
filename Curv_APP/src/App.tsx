@@ -1611,14 +1611,14 @@ export default function App() {
   };
 
   const openLandingDemo = (landingDemoId: string) => {
-    const demoId = LANDING_DEMO_IDS[landingDemoId];
+    const demoId = LANDING_DEMO_IDS[landingDemoId] ?? DEMO_DEFINITIONS.find(d => d.id === landingDemoId)?.id;
     const definition = demoId ? getDemoDefinition(demoId) : undefined;
     if (!definition) return;
     if (authUser) {
       openDemo(definition);
       return;
     }
-    setPendingDemoId(demoId);
+    setPendingDemoId(definition.id);
     setAuthIntent(true);
     setLandingSeen(true);
     setRoute("auth");

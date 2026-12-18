@@ -1,8 +1,8 @@
 .quote-import-overlay{position:fixed;inset:0;z-index:150;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;padding:16px}
 .quote-import-dialog{width:min(1320px,98vw);max-height:94dvh;display:flex;flex-direction:column;background:var(--ui-card,#fff);color:var(--ui-text,#172331);border:1px solid var(--ui-border,#ddd);border-radius:12px;box-shadow:0 20px 60px #0003;font-size:14px}
 .quote-import-dialog h2{font-size:20px;margin:0}.quote-import-dialog h3{font-size:16px;margin:0 0 12px}.quote-import-dialog p{margin:8px 0;line-height:1.5}
-.quote-import-dialog button,.quote-import-source select{border:1px solid var(--ui-border,#ddd);border-radius:6px;padding:8px 12px;background:var(--ui-panel,#f8f8f8);color:inherit;font:inherit;cursor:pointer}
-.quote-import-dialog button:disabled{opacity:.5;cursor:not-allowed}.quote-import-dialog button:focus-visible,.quote-import-dialog input:focus-visible,.quote-import-dialog select:focus-visible{outline:2px solid var(--ui-accent,#b38e53);outline-offset:2px}
+.quote-import-source select{border:1px solid var(--ui-border,#ddd);border-radius:6px;padding:8px 12px;background:var(--ui-panel,#f8f8f8);color:inherit;font:inherit;cursor:pointer}
+.quote-import-dialog button:disabled{opacity:.5;cursor:not-allowed}.quote-import-dialog button:focus-visible,.quote-import-dialog input:focus-visible,.quote-import-dialog select:focus-visible{outline:2px solid var(--ui-accent-focus,#946B24);outline-offset:2px}
 .quote-import-header,.quote-import-footer{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px 20px;flex-wrap:wrap}
 .quote-import-header{border-bottom:1px solid var(--ui-border,#ddd)}.quote-import-footer{border-top:1px solid var(--ui-border,#ddd)}.quote-import-footer>div{display:flex;gap:10px}
 .quote-import-dialog{min-width:0;max-width:100%}.quote-import-content{overflow:auto;padding:16px 20px;min-width:0}.quote-import-upload{display:flex;align-items:end;gap:16px;flex-wrap:wrap}.quote-import-upload label{display:grid;gap:8px;min-width:0}.quote-import-upload input{max-width:100%}
@@ -13,10 +13,38 @@
 .quote-import-row{border:1px solid var(--ui-border,#ddd);border-radius:8px;padding:14px;margin-bottom:14px}.quote-import-row-title{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .quote-import-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.quote-import-fields label,.quote-import-settings label{min-width:0}.quote-import-fields input,.quote-import-fields select,.quote-import-settings input,.quote-import-settings select{width:100%;min-width:0;max-width:100%;box-sizing:border-box}.quote-import-row{min-width:0}.quote-import-wide{grid-column:1/-1}.quote-import-row blockquote{margin:12px 0;padding:10px;background:var(--ui-panel,#f5f5f5);white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
 .quote-import-accept{display:block;margin-top:16px;padding:12px;border:1px solid var(--ui-border,#ddd);border-radius:6px}
-.quote-import-dialog .quote-import-primary{background:var(--ui-text,#172331);color:var(--ui-card,#fff)}
 @media(max-width:760px){.quote-import-overlay{padding:4px}.quote-import-dialog{max-height:99dvh}.quote-import-workspace{grid-template-columns:1fr}.quote-import-source{position:static}.quote-import-source object{height:230px}.quote-import-settings{grid-template-columns:1fr 1fr}.quote-import-header,.quote-import-content,.quote-import-footer{padding:12px}.quote-import-footer>div{width:100%;justify-content:space-between}}
 @media print{.quote-import-overlay{display:none!important}}
 .quote-review-controls{padding:12px;margin-bottom:12px;border:1px solid var(--ui-border,#ddd);border-radius:8px;background:var(--ui-panel,#f8f8f8)}
 .quote-review-actions{display:flex;flex-wrap:wrap;gap:8px}.quote-review-ready{font-weight:600;color:var(--ui-text,#172331)}
 .quote-review-summary{flex:1 1 280px;min-width:0}.quote-review-summary summary{cursor:pointer;margin:6px 0;overflow-wrap:anywhere}.quote-review-summary ul{margin:6px 0;padding-left:20px}
-.quote-import-footer{max-height:35dvh;overflow:auto;flex-shrink:0}.quote-import-row{scroll-margin-top:12px}.quote-import-row:focus{outline:2px solid var(--ui-accent,#b38e53);outline-offset:2px}
+.quote-import-footer{max-height:35dvh;overflow:auto;flex-shrink:0}.quote-import-row{scroll-margin-top:12px}.quote-import-row:focus{outline:2px solid var(--ui-accent-focus,#946B24);outline-offset:2px}
+.quote-review-actions button[aria-pressed=true]{background:var(--ui-text,#172331);color:var(--ui-card,#fff)}.quote-import-content summary{cursor:pointer;margin:8px 0}
+
+.quote-drop{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border:1px dashed var(--ui-border,#ccc);padding:12px;margin:10px 0;border-radius:8px;font-size:12px}
+.quote-drop[role=status]{border-style:solid;background:var(--ui-panel,#f8f8f8)}
+
+
+.quote-import-dialog:not([data-stage=review]){width:min(600px,100%);border-radius:16px}
+.quote-import-header{display:grid;grid-template-columns:1fr auto;align-items:start}
+.quote-import-header h2{letter-spacing:-.035em}
+.quote-import-header p{margin:4px 0 0;color:var(--ui-text-muted)}
+.quote-import-dialog [data-slot=button],.quote-drop [data-slot=button]{height:auto;min-height:36px;white-space:normal;max-width:100%;padding-block:8px}
+.quote-import-upload{background:var(--ui-bg);border:1px dashed var(--ui-border);border-radius:12px;padding:18px;margin-bottom:16px}
+.quote-import-upload input::file-selector-button{background:var(--ui-accent);border:none;color:var(--ui-accent-ink);border-radius:7px;font-weight:600;padding:10px 12px;margin-right:10px;cursor:pointer}
+.quote-import-upload a{color:var(--ui-accent-text);align-self:center;font-weight:600}
+.quote-reading{display:grid;justify-items:center;gap:18px;padding:30px 0;text-align:center}
+.quote-reading>svg{color:var(--ui-accent-text)}
+.quote-reading strong{font-size:17px;letter-spacing:-.025em}
+.quote-reading span{display:flex;align-items:center;gap:6px;color:var(--ui-text-muted);overflow-wrap:anywhere}
+.quote-drop{font-size:14px;line-height:1.5;background:var(--ui-card);border-style:solid;border-radius:12px;gap:16px;padding:16px}
+.quote-drop span{flex:1 1 380px}
+.quote-drop[role=status]{background:var(--ui-accent-soft);color:var(--ui-accent-text);font-weight:600}
+@media(max-width:760px){
+  .quote-import-workspace{grid-template-columns:minmax(0,1fr)}
+  .quote-import-footer>div{flex-wrap:wrap}
+  .quote-import-footer>div button{flex:1}
+  .quote-import-dialog [data-slot=button]{flex-shrink:1}
+}
+
+.quote-import-upload label,.quote-import-upload input{width:100%;min-width:0;max-width:100%;overflow:hidden}

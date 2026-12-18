@@ -178,7 +178,7 @@ export default function NewProjectDialog({
           </div>
 
           <Field>
-            <FieldLabel>Tracks activos</FieldLabel>
+            <FieldLabel>Fases activas</FieldLabel>
             <div className="flex flex-wrap gap-2">
               {TRACK_DEFAULT_ORDER.map((track) => (
                 <Button
