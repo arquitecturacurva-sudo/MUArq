@@ -1,11 +1,28 @@
 import { ArrowUpRight } from "lucide-react";
 import { Button } from "../ui/kit";
-import Brand from "../ui/Brand";
 
-export default function LandingAbout({openAuth}:{openAuth:()=>void}) {
-  return <footer id="curv-nosotros" className="cv-about">
-    <div><Brand/><h2>Una herramienta nacida en Curva Arquitectos.</h2></div>
-    <div><p>En nuestro estudio usamos Curv para conectar las decisiones de diseño con los costos y el trabajo en obra. Empieza con la ficha de tu proyecto y elige las herramientas que necesitas.</p>
-    <Button variant="outline" onClick={openAuth}>Empezar un proyecto <ArrowUpRight/></Button></div>
-  </footer>;
+export default function LandingAbout() {
+  return (
+    <footer className="cv-section cv-about" id="curv-nosotros" aria-labelledby="cv-about-title">
+      <div className="cv-story">
+        <div>
+          <div className="cv-kicker">Nosotros</div>
+          <h2 id="cv-about-title">Hecho por arquitectos, <em>para arquitectos.</em></h2>
+        </div>
+        <div>
+          <p>Curv App nació en Curva Arquitectos. Es la herramienta que usamos cada día para llevar nuestros proyectos desde la primera conversación con el cliente hasta la obra.</p>
+          <p>En el estudio necesitábamos saber qué habíamos ofrecido, cuánto costaba cada cambio y cuándo correspondía cobrarlo. De esas preguntas nacieron la matriz de entregables, el cotizador y el control de avance.</p>
+          <p>Seguimos ajustando Curv con cada proyecto que pasa por nuestro estudio.</p>
+        </div>
+      </div>
+      <div className="cv-signature">
+        <div><strong>Curva Arquitectos</strong><p>El estudio donde usamos Curv todos los días.</p></div>
+        <Button asChild variant="outline">
+          <a href="https://www.curvaarquitectos.com/" target="_blank" rel="noopener noreferrer">
+            Conoce Curva Arquitectos <ArrowUpRight aria-hidden="true"/>
+          </a>
+        </Button>
+      </div>
+    </footer>
+  );
 }
